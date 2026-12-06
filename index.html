@@ -7,102 +7,129 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Overload">
-<meta name="theme-color" content="#0d1117">
+<meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <title>Overload</title>
 <style>
+/* ===== COLOURS: change the look of the whole app from here ===== */
 :root{
-  --bg:#0d1117;--card:#161b22;--card2:#21262d;--line:#30363d;--text:#e6edf3;--mut:#8b949e;
-  --acc:#238636;--acc2:#3fb950;--blue:#58a6ff;--warn:#d29922;--red:#f85149;
-  --h0:#1c2128;--h1:#0e4429;--h2:#006d32;--h3:#26a641;--h4:#39d353;--c:12px;
+  --bg:#000;          /* page background: true black (also saves battery on iPhone OLED screens) */
+  --card:#0e0e0f;     /* card background: a hair lighter than the page so cards stand out */
+  --card2:#18181a;    /* raised bits inside cards: stat tiles, buttons, steppers */
+  --line:#262628;     /* thin borders and dividers */
+  --text:#f5f5f7;     /* main text: off-white, softer on the eyes than pure white */
+  --mut:#8e8e93;      /* secondary/grey text */
+  --acc:#e10600;      /* main red: buttons, highlights */
+  --acc2:#ff3b30;     /* brighter red: active tab, numbers that should pop */
+  --accbg:rgba(225,6,0,.12);  /* see-through red wash for highlighted boxes */
+  --accline:rgba(255,59,48,.45); /* see-through red border */
+  --gold:#ffc53d;     /* PR trophies only, so they stand out from the red */
+  --danger:#ff6961;   /* delete/discard text: a softer red-pink so it differs from normal red buttons */
+  --h0:#161618;--h1:#4a0b0b;--h2:#8c1212;--h3:#d01b14;--h4:#ff3b30; /* heatmap: empty, then 4 shades of red from light to heavy days */
+  --c:12px;           /* size of one heatmap square */
 }
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
-body{padding:env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom));overscroll-behavior-y:none}
-main{max-width:640px;margin:0 auto;padding:8px 16px}
-h1{font-size:28px;margin:10px 0 4px;letter-spacing:-.5px}
-h2{font-size:17px;margin:0 0 10px}
-.mut{color:var(--mut);font-size:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
-.row{display:flex;gap:8px;align-items:center}
-.row.sp{justify-content:space-between}
-.grow{flex:1;min-width:0}
-.btn{appearance:none;border:1px solid var(--line);background:var(--card2);color:var(--text);border-radius:10px;padding:12px 14px;font-size:16px;font-weight:600;font-family:inherit}
-.btn:active{opacity:.7}
-.btn.pri{background:var(--acc);border-color:#2ea043;color:#fff}
-.btn.danger{color:var(--red)}
-.btn.block{width:100%}
-.btn.sm{padding:6px 10px;font-size:14px;border-radius:8px}
-.btn.ghost{background:none;border-color:transparent;color:var(--mut)}
-input,select{font:inherit;font-size:16px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
-select{appearance:none;-webkit-appearance:none}
-label.f{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.stat{background:var(--card2);border-radius:10px;padding:10px}
-.stat b{display:block;font-size:22px;line-height:1.1}
-.stat span{font-size:12px;color:var(--mut)}
-/* heatmap */
-.hmwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px}
-.hm-outer{display:grid;grid-template-columns:auto auto;gap:4px 6px;width:max-content}
-.hm-months,.hm{display:grid;grid-auto-flow:column;grid-auto-columns:var(--c);gap:3px}
-.hm{grid-template-rows:repeat(7,var(--c))}
-.hm-months span{font-size:11px;color:var(--mut);white-space:nowrap;overflow:visible;height:14px}
-.hm-days{display:grid;grid-template-rows:repeat(7,var(--c));gap:3px;font-size:10px;color:var(--mut)}
-.hm-days span{line-height:var(--c)}
-.hm i{display:block;width:var(--c);height:var(--c);border-radius:3px;background:var(--h0);outline:1px solid rgba(240,246,252,.05);outline-offset:-1px}
-.hm i.sel{outline:2px solid var(--text)}
-.l1{background:var(--h1)!important}.l2{background:var(--h2)!important}.l3{background:var(--h3)!important}.l4{background:var(--h4)!important}
-.legend{display:flex;align-items:center;gap:3px;font-size:11px;color:var(--mut);justify-content:flex-end;margin-top:6px}
-.legend i{width:11px;height:11px;border-radius:2px;background:var(--h0);display:inline-block}
-/* workout */
-.ex-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
-.ex-head h2{margin:0}
-.last{font-size:13px;color:var(--mut);margin:6px 0 2px}
+/* ===== BASICS ===== */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent} /* sizes include borders; no grey flash when tapping on iPhone */
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif} /* black page, iPhone system font */
+body{padding:env(safe-area-inset-top) 0 calc(84px + env(safe-area-inset-bottom));overscroll-behavior-y:none} /* room for the notch at top and the tab bar at bottom */
+body::before{content:"";position:fixed;inset:0 0 auto;height:260px;background:radial-gradient(120% 100% at 50% 0,rgba(225,6,0,.18),transparent 70%);pointer-events:none;z-index:-1} /* faint red glow at the top of the screen */
+main{max-width:640px;margin:0 auto;padding:8px 16px} /* centre the content, 16px gap at the sides */
+h1{font-size:30px;font-weight:800;margin:12px 0 6px;letter-spacing:-.8px} /* page titles: big and heavy */
+h1.brand{font-size:26px;letter-spacing:2px;font-style:italic} /* the OVERLOAD wordmark on the home screen */
+h1.brand span{color:var(--acc2)} /* "LOAD" part of the wordmark in red */
+h2{font-size:17px;font-weight:700;margin:0 0 10px} /* card titles */
+.mut{color:var(--mut);font-size:14px} /* grey helper text */
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0} /* the rounded boxes everything sits in */
+.row{display:flex;gap:8px;align-items:center} /* lay things side by side */
+.row.sp{justify-content:space-between} /* side by side, pushed to opposite edges */
+.grow{flex:1;min-width:0} /* take up the leftover space in a row */
+/* ===== BUTTONS ===== */
+.btn{appearance:none;border:1px solid var(--line);background:var(--card2);color:var(--text);border-radius:12px;padding:13px 16px;font-size:16px;font-weight:700;font-family:inherit;transition:transform .08s,opacity .15s} /* standard dark button */
+.btn:active{transform:scale(.97);opacity:.85} /* shrink slightly when pressed so taps feel physical */
+.btn.pri{background:linear-gradient(180deg,#ff2a1f,#c40500);border-color:#ff3b30;color:#fff;box-shadow:0 6px 22px rgba(225,6,0,.35),inset 0 1px 0 rgba(255,255,255,.18);letter-spacing:.3px} /* main action: glossy red with a red glow */
+.btn.danger{background:transparent;color:var(--danger);border-color:rgba(255,105,97,.35)} /* delete/discard: outlined only, so it never looks like the main button */
+.btn.block{width:100%} /* full-width button */
+.btn.sm{padding:7px 11px;font-size:14px;border-radius:9px} /* small button */
+.btn.ghost{background:none;border-color:transparent;color:var(--mut)} /* text-only button */
+input,select{font:inherit;font-size:16px;background:#0a0a0b;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0} /* text boxes and dropdowns (16px stops iPhone zooming in) */
+input:focus,select:focus{outline:none;border-color:var(--acc2);box-shadow:0 0 0 3px var(--accbg)} /* red ring around the box you're typing in */
+select{appearance:none;-webkit-appearance:none} /* remove the default iPhone dropdown styling */
+label.f{display:block;font-size:12px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--mut);margin-bottom:5px} /* small uppercase labels above inputs */
+/* ===== STAT TILES (top of home / progress) ===== */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px} /* three tiles in a row */
+.stat{background:linear-gradient(180deg,#151517,#0e0e0f);border:1px solid var(--line);border-radius:14px;padding:12px;position:relative;overflow:hidden} /* one tile */
+.stat::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--acc)} /* red stripe on the left edge of each tile */
+.stat b{display:block;font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums} /* the big number */
+.stat span{font-size:11px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--mut)} /* the label under it */
+/* ===== HEATMAP (year of workout days) ===== */
+.hmwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px;scrollbar-width:none} /* sideways-scrolling box, scrollbar hidden */
+.hmwrap::-webkit-scrollbar{display:none} /* hide the scrollbar on iPhone/Chrome too */
+.hm-outer{display:grid;grid-template-columns:auto auto;gap:4px 6px;width:max-content} /* day labels on the left, squares on the right */
+.hm-months,.hm{display:grid;grid-auto-flow:column;grid-auto-columns:var(--c);gap:3px} /* one column per week */
+.hm{grid-template-rows:repeat(7,var(--c))} /* seven rows = days of the week */
+.hm-months span{font-size:11px;color:var(--mut);white-space:nowrap;overflow:visible;height:14px} /* month names along the top */
+.hm-days{display:grid;grid-template-rows:repeat(7,var(--c));gap:3px;font-size:10px;color:var(--mut)} /* Mon/Wed/Fri down the side */
+.hm-days span{line-height:var(--c)} /* line the labels up with the squares */
+.hm i{display:block;width:var(--c);height:var(--c);border-radius:3px;background:var(--h0);outline:1px solid rgba(255,255,255,.03);outline-offset:-1px} /* one day square */
+.hm i.sel{outline:2px solid var(--text)} /* white outline on the day you tapped */
+.l1{background:var(--h1)!important}.l2{background:var(--h2)!important}.l3{background:var(--h3)!important}.l4{background:var(--h4)!important;box-shadow:0 0 6px rgba(255,59,48,.6)} /* red shades by how many sets; the heaviest days glow */
+.legend{display:flex;align-items:center;gap:3px;font-size:11px;color:var(--mut);justify-content:flex-end;margin-top:6px} /* the Less ... More key */
+.legend i{width:11px;height:11px;border-radius:2px;background:var(--h0);display:inline-block} /* the little squares in the key */
+/* ===== WORKOUT SCREEN ===== */
+.ex-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px} /* exercise name + remove button */
+.ex-head h2{margin:0;font-size:19px} /* exercise name */
+.last{font-size:13px;color:var(--mut);margin:6px 0 2px} /* "All sets: ..." line */
 .topset{font-size:15px;margin:8px 0 2px} /* "Last top set: 80 kg × 6" line on exercise cards */
-.tip{font-size:14px;background:rgba(56,139,253,.1);border:1px solid rgba(56,139,253,.3);border-radius:10px;padding:8px 10px;margin:8px 0}
-.tip.up{background:rgba(46,160,67,.12);border-color:rgba(46,160,67,.4)}
-.inputs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
-.step{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
-.step button{width:44px;height:50px;font-size:22px;background:var(--card2);color:var(--text);border:0;flex:none}
-.step button:active{background:var(--line)}
-.step input{flex:1;width:100%;border:0;border-radius:0;text-align:center;font-weight:700;font-size:20px;background:transparent;padding:0}
-.counter{width:100%;height:120px;border-radius:14px;border:2px dashed var(--line);background:var(--bg);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:inherit;user-select:none;-webkit-user-select:none;touch-action:manipulation}
-.counter:active{background:#0f2416;border-color:var(--acc2)}
-.counter b{font-size:56px;line-height:1;font-weight:800}
-.counter span{font-size:12px;color:var(--mut);margin-top:4px}
-.sets{list-style:none;padding:0;margin:10px 0 0}
-.sets li{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
-.sets li .n{color:var(--mut);width:52px}
+.topset b{color:var(--acc2)} /* the weight × reps itself in bright red */
+.tip{font-size:14px;background:rgba(255,255,255,.035);border:1px solid var(--line);border-left:3px solid var(--mut);border-radius:12px;padding:9px 11px;margin:8px 0} /* the "what to do next" coaching box */
+.tip.up{background:var(--accbg);border-color:var(--accline);border-left-color:var(--acc2)} /* red version when it's time to add weight */
+.inputs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0} /* weight and reps side by side */
+.step{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0a0a0b} /* the − [number] + box */
+.step:focus-within{border-color:var(--acc2)} /* red border while typing in it */
+.step button{width:46px;height:52px;font-size:22px;background:var(--card2);color:var(--text);border:0;flex:none} /* the − and + buttons */
+.step button:active{background:var(--acc);color:#fff} /* flash red when pressed */
+.step input{flex:1;width:100%;border:0;border-radius:0;text-align:center;font-weight:800;font-size:22px;background:transparent;padding:0;box-shadow:none;font-variant-numeric:tabular-nums} /* the number in the middle */
+.counter{width:100%;height:128px;border-radius:18px;border:2px dashed #333;background:radial-gradient(circle at 50% 40%,#141415,#0a0a0b);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:inherit;user-select:none;-webkit-user-select:none;touch-action:manipulation;transition:border-color .1s} /* big tap-each-rep pad */
+.counter:active{background:radial-gradient(circle at 50% 40%,rgba(255,59,48,.28),rgba(225,6,0,.06));border-color:var(--acc2);border-style:solid} /* glows red on every tap */
+.counter b{font-size:64px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums} /* the rep count */
+.counter span{font-size:11px;font-weight:600;letter-spacing:.8px;color:var(--mut);margin-top:6px} /* "TAP EACH REP" text */
+.sets{list-style:none;padding:0;margin:12px 0 0} /* the list of logged sets */
+.sets li{display:flex;align-items:center;justify-content:space-between;padding:10px 4px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums} /* one logged set */
+.sets li .n{color:var(--mut);width:52px;font-size:13px} /* "Set 1" label */
 .sets li[data-act]{cursor:pointer}          /* logged sets can be tapped to edit them */
 .sets li[data-act]:active{background:var(--card2)} /* brief highlight when tapped */
-.pr{color:var(--warn);font-weight:700;font-size:13px}
-.x{background:none;border:0;color:var(--mut);font-size:20px;padding:0 6px}
-/* rest bar */
-#rest{position:fixed;left:12px;right:12px;bottom:calc(70px + env(safe-area-inset-bottom));max-width:616px;margin:0 auto;background:#1f2a1f;border:1px solid var(--acc);border-radius:14px;padding:10px 12px;display:none;align-items:center;gap:10px;z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.5)}
-#rest.on{display:flex}
-#rest b{font-size:26px;font-variant-numeric:tabular-nums;min-width:70px}
-/* list */
-.wk{border-top:1px solid var(--line);padding:10px 0}
-.wk:first-of-type{border-top:0}
-.wk .t{font-weight:600}
-.detail{margin-top:8px;font-size:14px}
-.detail div{padding:2px 0}
-/* tabs */
-nav.tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:rgba(13,17,23,.94);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);z-index:30}
-nav.tabs button{flex:1;background:none;border:0;color:var(--mut);padding:9px 0 7px;font-size:11px;font-family:inherit}
-nav.tabs button.on{color:var(--acc2)}
-nav.tabs svg{display:block;margin:0 auto 2px;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-nav.tabs .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--red);margin-left:3px;vertical-align:middle}
-#toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-120px);background:var(--card2);border:1px solid var(--line);padding:10px 16px;border-radius:12px;transition:transform .25s;z-index:50;max-width:90vw;text-align:center;font-weight:600}
-#toast.on{transform:translateX(-50%) translateY(0)}
-.chart svg{width:100%;height:auto;display:block}
-.key{display:flex;gap:14px;font-size:12px;color:var(--mut);margin-top:4px}
-.key i{display:inline-block;width:10px;height:3px;vertical-align:middle;margin-right:4px;border-radius:2px}
-.exrow{display:grid;grid-template-columns:1fr 54px 54px auto;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
-.exrow input{padding:8px 4px;text-align:center}
-.empty{text-align:center;padding:24px 8px;color:var(--mut)}
+.pr{color:var(--gold);font-weight:800;font-size:13px} /* gold PR / IN PROGRESS badge */
+.x{background:none;border:0;color:var(--mut);font-size:20px;padding:0 6px} /* the small ✕ buttons */
+/* ===== REST TIMER BAR ===== */
+#rest{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:616px;margin:0 auto;background:linear-gradient(90deg,#2a0503,#120202);border:1px solid var(--accline);border-radius:16px;padding:10px 12px;display:none;align-items:center;gap:10px;z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.7),0 0 24px rgba(225,6,0,.25)} /* floating dark-red bar above the tabs */
+#rest.on{display:flex} /* only shown while resting */
+#rest b{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;min-width:70px} /* countdown numbers */
+/* ===== WORKOUT LISTS ===== */
+.wk{border-top:1px solid var(--line);padding:12px 0} /* one workout in a list */
+.wk:first-of-type{border-top:0} /* no divider above the first one */
+.wk .t{font-weight:700} /* workout date */
+.detail{margin-top:8px;font-size:14px} /* expanded workout details */
+.detail div{padding:2px 0} /* one exercise line in the details */
+/* ===== BOTTOM TABS ===== */
+nav.tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:rgba(0,0,0,.88);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);z-index:30} /* frosted black bar */
+nav.tabs button{flex:1;position:relative;background:none;border:0;color:var(--mut);padding:10px 0 8px;font-size:11px;font-weight:600;font-family:inherit} /* one tab */
+nav.tabs button.on{color:var(--acc2)} /* current tab in red */
+nav.tabs button.on::before{content:"";position:absolute;top:-1px;left:30%;right:30%;height:2px;border-radius:2px;background:var(--acc2);box-shadow:0 0 10px var(--acc2)} /* glowing red line above the current tab */
+nav.tabs svg{display:block;margin:0 auto 3px;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round} /* tab icons */
+nav.tabs .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--acc2);margin-left:3px;vertical-align:middle;box-shadow:0 0 6px var(--acc2)} /* dot on Workout when one is in progress */
+/* ===== POP-UP MESSAGE ===== */
+#toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-120px);background:#151517;border:1px solid var(--accline);padding:11px 18px;border-radius:14px;transition:transform .25s;z-index:50;max-width:90vw;text-align:center;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.6)} /* hidden above the screen */
+#toast.on{transform:translateX(-50%) translateY(0)} /* slides down into view */
+/* ===== PROGRESS CHART ===== */
+.chart svg{width:100%;height:auto;display:block} /* chart fills the card width */
+.key{display:flex;gap:14px;font-size:12px;color:var(--mut);margin-top:6px} /* chart key underneath */
+.key i{display:inline-block;width:12px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px} /* coloured line sample in the key */
+/* ===== SETTINGS ===== */
+.exrow{display:grid;grid-template-columns:1fr 54px 54px auto;gap:6px;align-items:center;padding:7px 0;border-top:1px solid var(--line)} /* one exercise row: name, min, max, delete */
+.exrow input{padding:8px 4px;text-align:center} /* min/max rep boxes */
+.empty{text-align:center;padding:28px 8px;color:var(--mut)} /* "nothing here yet" messages */
 </style>
 </head>
 <body>
@@ -357,7 +384,7 @@ function viewHome() {
   const daysSinceBackup = S.settings.lastExport ? Math.floor((Date.now() - S.settings.lastExport) / 864e5) : null; // whole days since last export (864e5 ms = 1 day); null = never
   const nagBackup = S.workouts.length > 0 && (daysSinceBackup === null || daysSinceBackup >= 14); // remind if you have data and haven't backed up in 2+ weeks
   return `
-  <h1>Overload</h1>
+  <h1 class="brand">OVER<span>LOAD</span></h1>
   ${nagBackup ? `<div class="tip row sp"><span>💾 ${daysSinceBackup === null ? 'No backup yet' : `Last backup ${daysSinceBackup} days ago`}</span>
     <button class="btn sm" data-act="export">Back up now</button></div>` : ''}
   <div class="stats">
@@ -431,6 +458,8 @@ function viewWorkout() {
     <button class="btn pri grow" data-act="finish">Finish workout ✓</button></div>`;
 }
 
+// Chart colours (written out here because chart drawings can't read the CSS colour names above)
+const CHART = {e:'#ff3b30', w:'#d1d1d6', grid:'#262628', txt:'#8e8e93'}; // e = est. 1RM line (red), w = top weight line (light grey), grid lines, label text
 function chartSVG(pts) {
   const W = 380, H = 200, L = 36, R = 8, T = 10, B = 24;
   const vals = pts.flatMap(p => [p.e, p.w]).filter(v => v > 0);
@@ -439,12 +468,13 @@ function chartSVG(pts) {
   const x = i => pts.length === 1 ? (L + W - R) / 2 : L + i * (W - L - R) / (pts.length - 1);
   const y = v => T + (hi - v) * (H - T - B) / (hi - lo);
   const line = (k, c) => `<polyline fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" points="${pts.map((p, i) => x(i) + ',' + y(p[k])).join(' ')}"/>`
-    + pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p[k])}" r="3.5" fill="${c}"/>`).join('');
+    + pts.map((p, i) => pts.length > 20 && i !== pts.length - 1 ? '' // with more than 20 sessions the dots crowd into a blob, so only keep the latest one...
+      : `<circle cx="${x(i)}" cy="${y(p[k])}" r="${i === pts.length - 1 ? 5 : 3.5}" fill="${c}" stroke="#0e0e0f" stroke-width="2"/>`).join(''); // ...otherwise draw a dot per session; the latest is a bit bigger
   const grid = [0, .5, 1].map(f => { const v = lo + (hi - lo) * f;
-    return `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#30363d" stroke-dasharray="3 4"/>
-      <text x="${L - 6}" y="${y(v) + 4}" fill="#8b949e" font-size="12" text-anchor="end">${Math.round(v)}</text>`; }).join('');
-  const lbl = (i, a) => `<text x="${x(i)}" y="${H - 6}" fill="#8b949e" font-size="12" text-anchor="${a}">${esc(nice(pts[i].date))}</text>`;
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Progress chart">${grid}${line('w', '#58a6ff')}${line('e', '#3fb950')}
+    return `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${CHART.grid}" stroke-dasharray="3 4"/>
+      <text x="${L - 6}" y="${y(v) + 4}" fill="${CHART.txt}" font-size="12" text-anchor="end">${Math.round(v)}</text>`; }).join(''); // dashed guide lines with their numbers, in the chart colours
+  const lbl = (i, a) => `<text x="${x(i)}" y="${H - 6}" fill="${CHART.txt}" font-size="12" text-anchor="${a}">${esc(nice(pts[i].date))}</text>`; // date label under the chart
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Progress chart">${grid}${line('w', CHART.w)}${line('e', CHART.e)}
     ${lbl(0, pts.length === 1 ? 'middle' : 'start')}${pts.length > 1 ? lbl(pts.length - 1, 'end') : ''}</svg>`;
 }
 
@@ -465,10 +495,10 @@ function viewProgress() {
   <div class="stats" style="margin-top:12px">
     <div class="stat"><b>${fmt(heaviest)}</b><span>heaviest (${U()})</span></div>
     <div class="stat"><b>${fmt(best)}</b><span>best est. 1RM</span></div>
-    <div class="stat"><b style="color:${change >= 0 ? 'var(--acc2)' : 'var(--red)'}">${change >= 0 ? '+' : ''}${Math.round(change)}%</b><span>1RM since start</span></div>
+    <div class="stat"><b style="color:${change >= 0 ? 'var(--acc2)' : 'var(--mut)'}">${change >= 0 ? '+' : ''}${Math.round(change)}%</b><span>1RM since start</span></div>
   </div>
   <div class="card chart">${chartSVG(pts)}
-    <div class="key"><span><i style="background:#3fb950"></i>Est. 1RM</span><span><i style="background:#58a6ff"></i>Top weight</span></div></div>
+    <div class="key"><span><i style="background:${CHART.e}"></i>Est. 1RM</span><span><i style="background:${CHART.w}"></i>Top weight</span></div></div>
   <div class="card"><h2>Next session</h2>
     ${(ts => `<div class="topset" style="margin-top:0">Last top set <span class="mut">(${nice(ss[ss.length - 1].date)})</span>: <b>${fmt(ts.w)} ${U()} × ${ts.r}</b></div>`)(topSet(ss[ss.length - 1].sets))}
     <div class="tip${sg.up ? ' up' : ''}" style="margin:0">${sg.html}</div></div>
@@ -500,7 +530,7 @@ function viewSettings() {
       <button class="x" data-act="delEx" data-id="${x.id}" aria-label="Delete">✕</button></div>`).join('')}
     <p class="mut" style="margin:8px 0 0">Tap a name to rename it.</p>
   </div>
-  ${pendingImport ? `<div class="card" style="border-color:var(--blue)"><h2>Import backup</h2>
+  ${pendingImport ? `<div class="card" style="border-color:var(--accline)"><h2>Import backup</h2>
     <p class="mut" style="margin-top:0">The file has <b>${pendingImport.workouts.length}</b> workouts. This phone has <b>${S.workouts.length}</b>.</p>
     <p class="mut"><b>Merge</b> keeps everything on this phone and adds any workouts from the file that aren't here yet.
       <b>Replace</b> throws away what's on this phone and uses the file instead.</p>
