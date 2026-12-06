@@ -3,7 +3,7 @@
 // SIDE EFFECTS: stores copies of the app files on the phone.
 // NOTE: this only caches the app's FILES. Your workout data lives separately (localStorage) and is never touched here.
 // Bump CACHE when you change any file so phones throw away the old copies.
-const CACHE = 'overload-v2';                                             // name of this version's cache
+const CACHE = 'overload-v3';                                             // name of this version's cache
 const FILES = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png']; // the app's files
 const NET_WAIT_MS = 3000;                                                // how long to wait for the internet before using the cached page (3s = gym wifi is often slow)
 
