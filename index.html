@@ -60,6 +60,7 @@ label.f{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
 .ex-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .ex-head h2{margin:0}
 .last{font-size:13px;color:var(--mut);margin:6px 0 2px}
+.topset{font-size:15px;margin:8px 0 2px} /* "Last top set: 80 kg × 6" line on exercise cards */
 .tip{font-size:14px;background:rgba(56,139,253,.1);border:1px solid rgba(56,139,253,.3);border-radius:10px;padding:8px 10px;margin:8px 0}
 .tip.up{background:rgba(46,160,67,.12);border-color:rgba(46,160,67,.4)}
 .inputs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
@@ -74,6 +75,8 @@ label.f{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
 .sets{list-style:none;padding:0;margin:10px 0 0}
 .sets li{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 .sets li .n{color:var(--mut);width:52px}
+.sets li[data-act]{cursor:pointer}          /* logged sets can be tapped to edit them */
+.sets li[data-act]:active{background:var(--card2)} /* brief highlight when tapped */
 .pr{color:var(--warn);font-weight:700;font-size:13px}
 .x{background:none;border:0;color:var(--mut);font-size:20px;padding:0 6px}
 /* rest bar */
@@ -123,19 +126,80 @@ const fmt = n => String(Math.round(n * 10) / 10);
 const e1rm = (w, r) => r <= 0 ? 0 : r === 1 ? w : w * (1 + r / 30);   // Epley estimated 1-rep max
 const nice = s => parseYmd(s).toLocaleDateString(undefined, {weekday:'short', day:'numeric', month:'short'});
 
+// ---------- SAVED DATA: how it is stored and upgraded ----------
+// IMPORTANT: KEY above must NEVER change. It is the "drawer" on the phone where all your history lives.
+// If the data layout changes in future, bump SCHEMA and teach migrate() how to upgrade older data instead.
+const SCHEMA = 2;                                              // version number of the current data layout (old saves are version 1)
+const DEFAULT_SETTINGS = {unit:'kg', inc:2.5, rest:90, lastExport:0}; // settings used when a save is missing one (lastExport 0 = never backed up)
+
+// PURPOSE: build a brand-new empty save for a first-time user
+// IN: nothing   OUT: a fresh data object with the default exercises and no workouts
 function fresh() {
-  return { v:1, settings:{unit:'kg', inc:2.5, rest:90},
-    exercises: DEFAULT_EX.map(n => ({id:uid(), name:n, lo:8, hi:12})), workouts:[], activeId:null };
+  return { v:SCHEMA, settings:{...DEFAULT_SETTINGS},           // current version + a copy of the default settings
+    exercises: DEFAULT_EX.map(n => ({id:uid(), name:n, lo:8, hi:12})), workouts:[], activeId:null }; // for each default name: make an exercise with an 8-12 rep range
 }
+
+// PURPOSE: take saved data from ANY version (phone storage or a backup file) and bring it up to the current layout
+// IN: the parsed saved data   OUT: an upgraded copy. Nothing is ever deleted: unknown fields are carried across untouched,
+// and anything missing is filled in with a sensible default. Safe to run on data that is already up to date.
+function migrate(d) {
+  const out = {...d};                                          // start with a copy of everything in the save (keeps fields we don't know about)
+  out.settings = {...DEFAULT_SETTINGS, ...(d.settings || {})}; // default settings first, then the saved settings on top, so saved values win
+  out.exercises = (Array.isArray(d.exercises) ? d.exercises : []) // take the saved exercise list (or an empty list if there isn't one)
+    .filter(x => x && x.id)                                    // skip any broken entries that have no id
+    .map(x => ({lo:8, hi:12, ...x, name:String(x.name || 'Exercise')})); // for each: default the rep range if missing, keep everything else, make sure it has a name
+  out.workouts = (Array.isArray(d.workouts) ? d.workouts : []) // take the saved workout list (or an empty list)
+    .filter(w => w && w.id && w.date)                          // skip any broken workouts with no id or no date
+    .map(w => ({...w,                                          // for each workout: keep everything it already has, then make sure that...
+      start: w.start || parseYmd(w.date).getTime(),            // ...it has a start time (use midnight on its date if missing)
+      entries: (Array.isArray(w.entries) ? w.entries : [])     // ...its exercise list exists
+        .filter(e => e && e.exId)                              //    skipping entries that don't say which exercise they are
+        .map(e => ({...e, id:e.id || uid(),                    //    each entry keeps its data and gets an id if missing
+          sets: (Array.isArray(e.sets) ? e.sets : []).filter(Boolean) // each entry's sets exist, with empty slots dropped
+            .map(s => ({...s, w:Number(s.w) || 0, r:Number(s.r) || 0})) })) })); // each set's weight and reps are real numbers
+  if (!out.workouts.some(w => w.id === out.activeId)) out.activeId = null; // if the "in progress" workout no longer exists, clear it
+  out.v = Math.max(Number(d.v) || 1, SCHEMA);                  // stamp the version (never lower it, in case a newer app version saved this)
+  recomputePRs(out);                                           // re-work out which sets were personal records, in date order
+  return out;                                                  // hand back the upgraded data
+}
+
+// PURPOSE: read your data from the phone when the app opens
+// IN: nothing   OUT: your saved data, upgraded if needed (or a fresh save on first use)
+// SIDE EFFECTS: before upgrading old data it stores an untouched copy under a second key, and if the save can't be
+// read at all it stores the raw text under a "corrupt" key rather than letting it be overwritten.
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.workouts)) return s; } catch (e) {}
-  return fresh();
+  let raw = null;                                              // will hold the saved text
+  try { raw = localStorage.getItem(KEY); } catch (e) {}       // try to read the saved text from the phone
+  if (!raw) return fresh();                                    // nothing saved yet: first time using the app
+  try {                                                        // try to understand the saved text
+    const d = JSON.parse(raw);                                 // turn the text back into data
+    if (d && Array.isArray(d.workouts)) {                      // if it looks like an Overload save...
+      if ((Number(d.v) || 1) < SCHEMA)                         // ...and it's from an older version of the app
+        try { localStorage.setItem(KEY + '.pre-v' + SCHEMA, raw); } catch (e) {} // keep an untouched copy, just in case
+      return migrate(d);                                       // upgrade it and use it
+    }                                                          // end of "looks like a save"
+  } catch (e) {}                                               // if reading failed, fall through to below
+  try { localStorage.setItem(KEY + '.corrupt-' + Date.now(), raw); } catch (e) {} // unreadable: park a copy so it is never lost
+  return fresh();                                              // and start with a clean save
+}
+
+// PURPOSE: mark which sets were personal records (best estimated 1-rep max so far for that exercise)
+// IN: a data object   OUT: nothing   SIDE EFFECTS: sets or clears the "pr" flag on every set, oldest workout first
+function recomputePRs(st) {
+  const best = {};                                             // best estimated 1RM seen so far, per exercise
+  const order = [...st.workouts].sort((a, b) => a.date === b.date ? a.start - b.start : a.date < b.date ? -1 : 1); // workouts oldest first
+  for (const w of order) for (const e of w.entries) for (const s of e.sets) { // for every set ever logged, in order...
+    const v = e1rm(s.w, s.r), b = best[e.exId] || 0;           // ...work out its estimated 1RM and the best before it
+    if (b > 0 && v > b + 1e-9) s.pr = true; else delete s.pr;  // a PR only if it beats an earlier best (the very first set isn't a PR)
+    if (v > b) best[e.exId] = v;                               // remember the new best
+  }                                                            // end of loop over every set
 }
 let S = load();
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('⚠️ Could not save — export a backup!'); } }
 
 let tab = S.activeId ? 'workout' : 'home';
 let selDay = null, openWk = null, progEx = null, restEnd = 0, audio = null, wakeLock = null;
+let pendingImport = null;                                      // a backup file that has been read but not yet merged/replaced (waits for your choice)
 const drafts = {};
 
 const U = () => S.settings.unit;
@@ -154,13 +218,15 @@ function sessions(exId, excludeWid) {
   }
   return out;
 }
-function bestE1rm(exId) {
-  let b = 0;
-  for (const w of S.workouts) for (const e of w.entries) if (e.exId === exId) for (const s of e.sets) b = Math.max(b, e1rm(s.w, s.r));
-  return b;
-}
 
 // Double progression: hit the top of the rep range on every top set -> add weight; otherwise add reps.
+// PURPOSE: find the "top set" of a session — the heaviest weight lifted, and the most reps done at that weight
+// IN: a list of sets   OUT: one set {w, r}. Lighter drop/back-off sets later in the session are ignored.
+function topSet(sets) {
+  const topW = Math.max(...sets.map(s => s.w));                        // the heaviest weight used in the session
+  const r = Math.max(...sets.filter(s => s.w === topW).map(s => s.r)); // best reps among the sets at that weight
+  return {w:topW, r};                                                  // hand back weight + reps together
+}
 function suggest(ex, excludeWid) {
   const ss = sessions(ex.id, excludeWid), last = ss[ss.length - 1];
   if (!last) return {w:null, last:null, html:`First time logging this — pick a weight you can do for <b>${ex.lo}–${ex.hi} reps</b> with good form.`};
@@ -266,7 +332,10 @@ function workoutSummary(w) {
 function workoutDetail(w) {
   return `<div class="detail">${w.entries.filter(e => e.sets.length).map(e =>
     `<div><b>${esc(exById(e.exId).name)}</b> <span class="mut">${e.sets.map(s => `${fmt(s.w)}×${s.r}${s.pr ? '🏆' : ''}`).join(' · ')}</span></div>`).join('')}
-    <div class="row" style="margin-top:8px"><button class="btn sm danger" data-act="delWk" data-id="${w.id}">Delete workout</button></div></div>`;
+    <div class="row" style="margin-top:8px;flex-wrap:wrap">${w.id === S.activeId ? '' : `
+      <button class="btn sm" data-act="repeatWk" data-id="${w.id}">↻ Repeat</button>
+      <button class="btn sm" data-act="editWk" data-id="${w.id}">✎ Edit</button>`}
+      <button class="btn sm danger" data-act="delWk" data-id="${w.id}">Delete workout</button></div></div>`; // Repeat/Edit buttons only on finished workouts; Delete on all
 }
 function wkRow(w) {
   const dur = w.end ? Math.round((w.end - w.start) / 60000) + ' min · ' : '';
@@ -284,8 +353,13 @@ function viewHome() {
   const yearCount = Object.keys(per).filter(d => d.startsWith(yr)).length;
   const dayWks = selDay ? S.workouts.filter(w => w.date === selDay && setCount(w)) : [];
   const recent = sorted().reverse().filter(w => setCount(w) || w.id === S.activeId).slice(0, 15);
+  const lastDone = sorted().reverse().find(w => w.id !== S.activeId && setCount(w)); // most recent finished workout that has sets (for "Repeat last")
+  const daysSinceBackup = S.settings.lastExport ? Math.floor((Date.now() - S.settings.lastExport) / 864e5) : null; // whole days since last export (864e5 ms = 1 day); null = never
+  const nagBackup = S.workouts.length > 0 && (daysSinceBackup === null || daysSinceBackup >= 14); // remind if you have data and haven't backed up in 2+ weeks
   return `
   <h1>Overload</h1>
+  ${nagBackup ? `<div class="tip row sp"><span>💾 ${daysSinceBackup === null ? 'No backup yet' : `Last backup ${daysSinceBackup} days ago`}</span>
+    <button class="btn sm" data-act="export">Back up now</button></div>` : ''}
   <div class="stats">
     <div class="stat"><b>${wkCount}</b><span>days this week</span></div>
     <div class="stat"><b>${weekStreak(per)}</b><span>week streak 🔥</span></div>
@@ -301,6 +375,7 @@ function viewHome() {
     ${S.activeId
       ? `<button class="btn pri block" data-act="tab" data-id="workout">Continue workout →</button>`
       : `<button class="btn pri block" data-act="start">Start workout</button>
+         ${lastDone ? `<button class="btn block" style="margin-top:8px" data-act="repeatWk" data-id="${lastDone.id}">↻ Repeat last (${nice(lastDone.date)})</button>` : ''}
          <div class="row" style="margin-top:10px"><span class="mut grow">Logging a past session?</span>
          <input type="date" id="startDate" value="${today()}" max="${today()}"></div>`}
   </div>
@@ -309,11 +384,15 @@ function viewHome() {
   </div>`;
 }
 
+// PURPOSE: draw one exercise card in the workout screen
+// It shows (1) "Last top set" = heaviest weight × best reps at it from your previous session, ignoring lighter drop sets,
+// (2) every set from last time in small text, (3) the progression tip, (4) the weight/rep inputs and logged sets.
 function entryCard(e) {
   const ex = exById(e.exId), sg = suggest(ex, S.activeId), d = draft(e);
   return `<div class="card" id="c-${e.id}">
     <div class="ex-head"><h2>${esc(ex.name)}</h2><button class="x" data-act="rmEntry" data-id="${e.id}" aria-label="Remove">✕</button></div>
-    ${sg.last ? `<div class="last">Last (${nice(sg.last.date)}): ${sg.last.sets.map(s => `${fmt(s.w)}×${s.r}`).join(' · ')}</div>` : ''}
+    ${sg.last ? (ts => `<div class="topset">Last top set <span class="mut">(${nice(sg.last.date)})</span>: <b>${fmt(ts.w)} ${U()} × ${ts.r}</b></div>
+      <div class="last">All sets: ${sg.last.sets.map(s => `${fmt(s.w)}×${s.r}`).join(' · ')}</div>`)(topSet(sg.last.sets)) : ''}
     <div class="tip${sg.up ? ' up' : ''}">${sg.html}</div>
     <div class="inputs">
       <div><label class="f">Weight (${U()})</label><div class="step">
@@ -327,7 +406,7 @@ function entryCard(e) {
     </div>
     <button class="counter" data-act="count" data-id="${e.id}"><b id="k-${e.id}">${d.r}</b><span>TAP EACH REP · target ${ex.lo}–${ex.hi}</span></button>
     <button class="btn pri block" style="margin-top:10px" data-act="logSet" data-id="${e.id}">Log set ${e.sets.length + 1}</button>
-    ${e.sets.length ? `<ul class="sets">${e.sets.map((s, i) => `<li><span class="n">Set ${i + 1}</span>
+    ${e.sets.length ? `<ul class="sets">${e.sets.map((s, i) => `<li data-act="editSet" data-id="${e.id}" data-i="${i}"><span class="n">Set ${i + 1}</span>
       <span class="grow"><b>${fmt(s.w)}</b> ${U()} × <b>${s.r}</b> ${s.pr ? '<span class="pr">🏆 PR</span>' : ''}</span>
       <button class="x" data-act="delSet" data-id="${e.id}" data-i="${i}" aria-label="Delete set">✕</button></li>`).join('')}</ul>` : ''}
   </div>`;
@@ -341,7 +420,8 @@ function viewWorkout() {
   const opts = [...S.exercises].sort((a, b) => a.name.localeCompare(b.name)).filter(x => !used.has(x.id))
     .map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
   return `
-  <div class="row sp"><h1>${w.date === today() ? 'Today' : nice(w.date)}</h1><span class="mut">⏱ <span id="elapsed"></span> · ${setCount(w)} sets</span></div>
+  <div class="row sp"><h1>${w.date === today() ? 'Today' : nice(w.date)}</h1><span class="mut">${w.end ? 'Editing' : '⏱ <span id="elapsed"></span>'} · ${setCount(w)} sets</span></div>
+  ${setCount(w) ? '<div class="mut">Tip: tap a logged set to fix its weight or reps.</div>' : ''}
   ${w.entries.map(entryCard).join('')}
   <div class="card"><label class="f">Add exercise</label>
     <div class="row"><select id="addSel" class="grow">${opts}</select><button class="btn pri" data-act="addEx">Add</button></div>
@@ -368,6 +448,8 @@ function chartSVG(pts) {
     ${lbl(0, pts.length === 1 ? 'middle' : 'start')}${pts.length > 1 ? lbl(pts.length - 1, 'end') : ''}</svg>`;
 }
 
+// PURPOSE: draw the Progress tab for one exercise: headline stats, chart, "Next session" card
+// (which leads with your last top set — heaviest weight × reps), and the history of every session.
 function viewProgress() {
   const withData = S.exercises.filter(x => sessions(x.id).length);
   if (!withData.length) return `<h1>Progress</h1><div class="card empty">Log some sets and your progressive overload charts will show up here 📈</div>`;
@@ -387,7 +469,9 @@ function viewProgress() {
   </div>
   <div class="card chart">${chartSVG(pts)}
     <div class="key"><span><i style="background:#3fb950"></i>Est. 1RM</span><span><i style="background:#58a6ff"></i>Top weight</span></div></div>
-  <div class="card"><h2>Next session</h2><div class="tip${sg.up ? ' up' : ''}" style="margin:0">${sg.html}</div></div>
+  <div class="card"><h2>Next session</h2>
+    ${(ts => `<div class="topset" style="margin-top:0">Last top set <span class="mut">(${nice(ss[ss.length - 1].date)})</span>: <b>${fmt(ts.w)} ${U()} × ${ts.r}</b></div>`)(topSet(ss[ss.length - 1].sets))}
+    <div class="tip${sg.up ? ' up' : ''}" style="margin:0">${sg.html}</div></div>
   <div class="card"><h2>${ss.length} session${ss.length === 1 ? '' : 's'}</h2>
     ${[...ss].reverse().map(s => `<div class="wk"><div class="row sp"><span class="t">${nice(s.date)}</span>
       <span class="mut">${Math.round(s.sets.reduce((a, t) => a + t.w * t.r, 0)).toLocaleString()} ${U()}</span></div>
@@ -416,8 +500,16 @@ function viewSettings() {
       <button class="x" data-act="delEx" data-id="${x.id}" aria-label="Delete">✕</button></div>`).join('')}
     <p class="mut" style="margin:8px 0 0">Tap a name to rename it.</p>
   </div>
+  ${pendingImport ? `<div class="card" style="border-color:var(--blue)"><h2>Import backup</h2>
+    <p class="mut" style="margin-top:0">The file has <b>${pendingImport.workouts.length}</b> workouts. This phone has <b>${S.workouts.length}</b>.</p>
+    <p class="mut"><b>Merge</b> keeps everything on this phone and adds any workouts from the file that aren't here yet.
+      <b>Replace</b> throws away what's on this phone and uses the file instead.</p>
+    <div class="row"><button class="btn pri grow" data-act="importMerge">Merge</button>
+      <button class="btn grow danger" data-act="importReplace">Replace</button>
+      <button class="btn ghost" data-act="importCancel">Cancel</button></div></div>` : ''}
   <div class="card"><h2>Backup</h2>
-    <p class="mut" style="margin-top:0">Everything is stored only on this phone. Export a backup now and then (save it to Files or iCloud) so you never lose your history.</p>
+    <p class="mut" style="margin-top:0">Everything is stored only on this phone. Export a backup now and then (save it to Files or iCloud) so you never lose your history.
+      Last backup: <b>${S.settings.lastExport ? new Date(S.settings.lastExport).toLocaleDateString() : 'never'}</b>.</p>
     <div class="row"><button class="btn grow" data-act="export">Export backup</button><button class="btn grow" data-act="import">Import backup</button></div>
     <input type="file" id="importFile" accept="application/json,.json" style="display:none">
     <button class="btn block danger" style="margin-top:10px" data-act="reset">Erase all data</button>
@@ -455,13 +547,68 @@ function addExerciseToWorkout(exId) {
   window.scrollTo({top:document.body.scrollHeight, behavior:'smooth'});
 }
 
+// PURPOSE: create a new workout and open it
+// IN: date ("YYYY-MM-DD") and a starting list of exercise entries   SIDE EFFECTS: saves, keeps the screen awake, switches to the Workout tab
+function beginWorkout(date, entries) {
+  const w = {id:uid(), date, start:Date.now(), entries};               // the new workout record
+  S.workouts.push(w); S.activeId = w.id; save(); keepAwake(true);      // add it, mark it as open, save, stop the screen sleeping
+  tab = 'workout'; render(); window.scrollTo(0, 0);                    // show it from the top
+}
+
+// PURPOSE: copy anything from a backup that this phone doesn't already have
+// IN: cur = this phone's data (changed in place), inc = the backup's data (already upgraded by migrate)
+// OUT: how many workouts were added. Workouts are matched by their id, so importing the same file twice adds nothing.
+function mergeInto(cur, inc) {
+  const idMap = {};                                                    // backup exercise id -> matching exercise id on this phone
+  for (const x of inc.exercises) {                                     // for each exercise in the backup...
+    const hit = cur.exercises.find(y => y.id === x.id)                 // ...look for the same exercise here by id
+      || cur.exercises.find(y => y.name.toLowerCase() === x.name.toLowerCase()); // ...or by name (ignoring capitals)
+    if (hit) idMap[x.id] = hit.id;                                     // found: point backup workouts at our copy
+    else { cur.exercises.push({...x}); idMap[x.id] = x.id; }           // not found: add it as a new exercise
+  }                                                                    // end of loop over backup exercises
+  const have = new Set(cur.workouts.map(w => w.id));                   // ids of workouts already on this phone
+  let added = 0;                                                       // counter of new workouts
+  for (const w of inc.workouts) {                                      // for each workout in the backup...
+    if (have.has(w.id) || w.id === inc.activeId) continue;             // ...skip it if we already have it, or it was unfinished in the backup
+    cur.workouts.push({...w, entries: w.entries.map(e => ({...e, exId: idMap[e.exId] || e.exId}))}); // add it, pointing at the right exercises
+    added++;                                                           // count it
+  }                                                                    // end of loop over backup workouts
+  return added;                                                        // report how many were new
+}
+
+// PURPOSE: remember that a backup was just exported (drives the "Last backup" text and the 14-day reminder)
+function backedUp() { S.settings.lastExport = Date.now(); save(); render(); }
+
 const ACT = {
   tab(id) { tab = id; render(); window.scrollTo(0, 0); },
   start() {
     const di = document.getElementById('startDate');
     const date = di && di.value ? di.value : today();
-    const w = {id:uid(), date, start:Date.now(), entries:[]};
-    S.workouts.push(w); S.activeId = w.id; save(); keepAwake(true); tab = 'workout'; render(); window.scrollTo(0, 0);
+    beginWorkout(date, []);                                    // start an empty workout on the chosen date
+  },
+  // PURPOSE: start a new workout with the same exercises as an old one (no sets copied — the tips tell you what to lift)
+  repeatWk(id) {
+    if (S.activeId) { toast('Finish your current workout first'); return; } // only one workout at a time
+    const src = S.workouts.find(w => w.id === id); if (!src) return;   // find the workout to copy; stop if it's gone
+    const di = document.getElementById('startDate');                   // the "logging a past session?" date box, if on screen
+    beginWorkout(di && di.value ? di.value : today(),                  // use that date, or today
+      src.entries.filter(e => e.sets.length).map(e => ({id:uid(), exId:e.exId, sets:[]}))); // for each exercise that had sets: a new empty entry
+  },
+  // PURPOSE: reopen a finished workout so you can add, fix or delete sets in it
+  editWk(id) {
+    if (S.activeId) { toast('Finish your current workout first'); return; } // only one workout open at a time
+    if (!S.workouts.some(w => w.id === id)) return;                    // stop if the workout no longer exists
+    S.activeId = id; openWk = null; save(); tab = 'workout'; render(); window.scrollTo(0, 0); // make it the open workout and show it
+  },
+  // PURPOSE: fix the weight/reps of a set you already logged. Asks for e.g. "60 x 8"
+  editSet(id, b) {
+    const e = entryOf(id); if (!e) return;                             // find the exercise entry; stop if missing
+    const s = e.sets[Number(b.dataset.i)]; if (!s) return;             // find the tapped set; stop if missing
+    const ans = prompt(`Edit set (weight × reps)`, `${fmt(s.w)} x ${s.r}`); if (ans === null) return; // ask; stop if you pressed Cancel
+    const m = ans.match(/([\d.]+)\s*[x×*]\s*(\d+)/i);                  // pattern: a number, then x/×/*, then whole-number reps
+    if (!m || !(Number(m[2]) > 0)) { toast('Type it like 60 x 8'); return; } // didn't match, or 0 reps: explain and stop
+    s.w = Number(m[1]); s.r = Number(m[2]);                            // store the corrected weight and reps
+    recomputePRs(S); save(); render();                                 // PR badges may change, so recheck them, then save and redraw
   },
   addEx() { const sel = document.getElementById('addSel'); if (sel && sel.value) addExerciseToWorkout(sel.value); },
   newEx() {
@@ -483,11 +630,12 @@ const ACT = {
     const e = entryOf(id); if (!e) return; unlockAudio();
     const d = draft(e);
     if (!(d.r > 0)) { toast('Count or enter your reps first'); return; }
-    const prev = bestE1rm(e.exId), s = {w:d.w, r:d.r, t:Date.now()};
-    if (prev > 0 && e1rm(s.w, s.r) > prev + 1e-9) { s.pr = true; toast('🏆 New PR! Est. 1RM ' + fmt(e1rm(s.w, s.r)) + ' ' + U()); }
-    e.sets.push(s); d.r = 0; save(); render(); startRest();
+    const s = {w:d.w, r:d.r, t:Date.now()};                            // the new set: weight, reps, time logged
+    e.sets.push(s); recomputePRs(S);                                   // add it, then recheck which sets are PRs (in date order)
+    if (s.pr) toast('🏆 New PR! Est. 1RM ' + fmt(e1rm(s.w, s.r)) + ' ' + U()); // celebrate if this set turned out to be a PR
+    d.r = 0; save(); render(); startRest();                            // reset the rep counter, save, redraw, start the rest timer
   },
-  delSet(id, b) { const e = entryOf(id); if (!e) return; e.sets.splice(Number(b.dataset.i), 1); save(); render(); },
+  delSet(id, b) { const e = entryOf(id); if (!e) return; e.sets.splice(Number(b.dataset.i), 1); recomputePRs(S); save(); render(); }, // remove the set, recheck PRs, save, redraw
   rmEntry(id) {
     const w = active(), e = entryOf(id); if (!e) return;
     if (e.sets.length && !confirm(`Remove ${exById(e.exId).name} and its ${e.sets.length} sets?`)) return;
@@ -496,12 +644,18 @@ const ACT = {
   finish() {
     const w = active(); if (!w) return;
     if (!setCount(w)) { if (confirm('No sets logged. Discard this workout?')) ACT.discard(null, null, true); return; }
-    w.end = Date.now(); S.activeId = null; restEnd = 0; save(); keepAwake(false);
+    const wasEdit = !!w.end;                                           // true if this was an old workout reopened with ✎ Edit
+    if (!wasEdit) w.end = Date.now();                                  // only stamp the finish time the first time (keeps the real duration)
+    S.activeId = null; restEnd = 0; save(); keepAwake(false);          // close the workout, stop the rest timer, save, let the screen sleep
     for (const k in drafts) delete drafts[k];
     tab = 'home'; selDay = null; render(); window.scrollTo(0, 0);
-    toast(`💪 Done! ${setCount(w)} sets · ${Math.round(volume(w)).toLocaleString()} ${U()}`);
+    toast(wasEdit ? '✅ Changes saved' : `💪 Done! ${setCount(w)} sets · ${Math.round(volume(w)).toLocaleString()} ${U()}`); // different message for edits vs new workouts
   },
   discard(_, __, sure) {
+    const w = active();                                                // the open workout
+    if (w && w.end) {                                                  // if it's an old workout reopened for editing...
+      if (!confirm('Delete this whole workout? (To keep it, tap Finish instead.)')) return; // ..."discard" would delete real history, so say so clearly
+    } else                                                             // otherwise it's a brand-new workout:
     if (!sure && !confirm('Discard this workout? Logged sets will be lost.')) return;
     S.workouts = S.workouts.filter(w => w.id !== S.activeId); S.activeId = null; restEnd = 0; save(); keepAwake(false);
     for (const k in drafts) delete drafts[k];
@@ -513,7 +667,9 @@ const ACT = {
   openWk(id, b, ev) { if (ev.target.closest('button')) return; openWk = openWk === id ? null : id; render(); },
   delWk(id) {
     if (!confirm('Delete this workout permanently?')) return;
-    S.workouts = S.workouts.filter(w => w.id !== id); if (S.activeId === id) S.activeId = null; save(); render();
+    S.workouts = S.workouts.filter(w => w.id !== id);                  // remove the workout from the list
+    if (S.activeId === id) { S.activeId = null; restEnd = 0; keepAwake(false); for (const k in drafts) delete drafts[k]; } // if it was the open one: close it fully
+    recomputePRs(S); save(); render();                                 // PRs may shift to other sets now, so recheck; save; redraw
   },
   renameEx(id) {
     const ex = S.exercises.find(x => x.id === id); if (!ex) return;
@@ -530,11 +686,27 @@ const ACT = {
     const blob = new Blob([JSON.stringify(S)], {type:'application/json'});
     try {
       const file = new File([blob], name, {type:'application/json'});
-      if (navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file], title:name}); return; }
+      if (navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file], title:name}); backedUp(); return; } // iPhone share sheet; record the backup if it went through
     } catch (e) { if (e && e.name === 'AbortError') return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    backedUp();                                                        // desktop download: record the backup date
   },
   import() { document.getElementById('importFile').click(); },
+  // PURPOSE: add the workouts from the chosen backup file to what's already on this phone (nothing here is lost)
+  importMerge() {
+    if (!pendingImport) return;                                        // nothing waiting to import
+    const n = mergeInto(S, pendingImport); pendingImport = null;       // merge it in and count how many workouts were new
+    recomputePRs(S); save(); render(); toast(`✅ Added ${n} workout${n === 1 ? '' : 's'} from backup`); // recheck PRs, save, redraw, report
+  },
+  // PURPOSE: throw away this phone's data and use the backup file instead
+  importReplace() {
+    if (!pendingImport) return;                                        // nothing waiting to import
+    if (!confirm(`Replace all ${S.workouts.length} workouts on this phone with the ${pendingImport.workouts.length} in the file?`)) return; // last chance to back out
+    try { localStorage.setItem(KEY + '.before-import', JSON.stringify(S)); } catch (e) {} // quietly keep a copy of what we're replacing
+    S = pendingImport; pendingImport = null; for (const k in drafts) delete drafts[k]; // switch to the file's data and clear half-typed sets
+    save(); tab = 'home'; render(); toast('✅ Backup restored');       // save, go home, report
+  },
+  importCancel() { pendingImport = null; render(); },                  // forget the chosen file
   reset() {
     if (!confirm('Erase ALL workouts and exercises? This cannot be undone.')) return;
     if (!confirm('Really sure? Export a backup first if you might want it.')) return;
@@ -566,11 +738,11 @@ document.addEventListener('change', ev => {
     const r = new FileReader();
     r.onload = () => {
       try {
-        const d = JSON.parse(r.result);
-        if (!d || !Array.isArray(d.workouts) || !Array.isArray(d.exercises) || !d.settings) throw new Error('bad');
-        if (!confirm(`Replace current data with backup (${d.workouts.length} workouts)?`)) return;
-        S = d; save(); tab = 'home'; render(); toast('✅ Backup restored');
-      } catch (e) { toast('That file is not an Overload backup'); }
+        const d = JSON.parse(r.result);                                // turn the file's text into data
+        if (!d || !Array.isArray(d.workouts) || !Array.isArray(d.exercises)) throw new Error('bad'); // must at least have workouts + exercises lists
+        pendingImport = migrate(d);                                    // upgrade it to the current layout (works for backups from any version)
+        tab = 'settings'; render(); window.scrollTo(0, 0);             // show the Merge / Replace choice at the top of Settings
+      } catch (e) { toast('That file is not an Overload backup'); }   // anything went wrong: say so, change nothing
     };
     r.readAsText(t.files[0]); t.value = '';
   }
