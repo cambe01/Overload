@@ -21,20 +21,41 @@
   --line:#262628;     /* thin borders and dividers */
   --text:#f5f5f7;     /* main text: off-white, softer on the eyes than pure white */
   --mut:#8e8e93;      /* secondary/grey text */
-  --acc:#e10600;      /* main red: buttons, highlights */
-  --acc2:#ff3b30;     /* brighter red: active tab, numbers that should pop */
-  --accbg:rgba(225,6,0,.12);  /* see-through red wash for highlighted boxes */
-  --accline:rgba(255,59,48,.45); /* see-through red border */
-  --gold:#ffc53d;     /* PR trophies only, so they stand out from the red */
-  --danger:#ff6961;   /* delete/discard text: a softer red-pink so it differs from normal red buttons */
-  --h0:#161618;--h1:#4a0b0b;--h2:#8c1212;--h3:#d01b14;--h4:#ff3b30; /* heatmap: empty, then 4 shades of red from light to heavy days */
+  --gold:#ffc53d;     /* PR trophies only, so they stand out from the accent colour */
+  --danger:#ff6961;   /* delete/discard text: a soft red-pink, the same in every theme */
+  --h0:#161618;       /* heatmap: empty day */
   --c:12px;           /* size of one heatmap square */
 }
+/* ===== COLOUR THEMES: each one sets the same list of accent colours. Picked in Settings. ===== */
+/* --acc main colour (buttons) · --acc2 brighter version (active tab, key numbers) · --accbg see-through wash · --accline see-through border
+   --glow button/heatmap glow · --haze faint glow at the top of the screen · --pri1/--pri2 top & bottom of the main button's gradient
+   --h1..--h4 heatmap shades, light to heavy days · --rest1/--rest2 rest-timer bar background, left to right */
+:root,:root[data-theme="red"]{ /* red & black (the default) */
+  --acc:#e10600;--acc2:#ff3b30;--accbg:rgba(225,6,0,.12);--accline:rgba(255,59,48,.45);--glow:rgba(225,6,0,.35);--haze:rgba(225,6,0,.18);
+  --pri1:#ff2a1f;--pri2:#c40500;--h1:#4a0b0b;--h2:#8c1212;--h3:#d01b14;--h4:#ff3b30;--rest1:#2a0503;--rest2:#120202;
+}
+:root[data-theme="green"]{ /* green & black */
+  --acc:#1f9d3a;--acc2:#30d158;--accbg:rgba(48,209,88,.12);--accline:rgba(48,209,88,.45);--glow:rgba(48,209,88,.3);--haze:rgba(48,209,88,.14);
+  --pri1:#34c759;--pri2:#1a8a32;--h1:#0e3b1a;--h2:#136b2c;--h3:#22a447;--h4:#30d158;--rest1:#06260f;--rest2:#021208;
+}
+:root[data-theme="blue"]{ /* blue & black */
+  --acc:#0a6cff;--acc2:#3d9bff;--accbg:rgba(61,155,255,.12);--accline:rgba(61,155,255,.45);--glow:rgba(10,108,255,.35);--haze:rgba(10,108,255,.18);
+  --pri1:#3d8bff;--pri2:#0050d0;--h1:#0b2547;--h2:#11427e;--h3:#1a6fd6;--h4:#3d9bff;--rest1:#04172f;--rest2:#020a16;
+}
+:root[data-theme="purple"]{ /* purple & black */
+  --acc:#8e3dff;--acc2:#b36bff;--accbg:rgba(179,107,255,.13);--accline:rgba(179,107,255,.45);--glow:rgba(142,61,255,.35);--haze:rgba(142,61,255,.18);
+  --pri1:#a05bff;--pri2:#6c1fd6;--h1:#2a1147;--h2:#4a1d80;--h3:#7b32d9;--h4:#b36bff;--rest1:#1d0836;--rest2:#0c0318;
+}
+/* theme picker in Settings */
+.themes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px} /* four swatches in a row */
+.swatch{appearance:none;border:2px solid var(--line);background:var(--card2);color:var(--text);border-radius:14px;padding:12px 4px 9px;font:inherit;font-size:12px;font-weight:700} /* one colour choice */
+.swatch i{display:block;width:30px;height:30px;margin:0 auto 7px;border-radius:50%;box-shadow:0 0 0 4px #000,0 0 0 5px var(--line)} /* the coloured circle */
+.swatch.on{border-color:var(--acc2);background:var(--accbg)} /* the theme you're using now */
 /* ===== BASICS ===== */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent} /* sizes include borders; no grey flash when tapping on iPhone */
 html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif} /* black page, iPhone system font */
 body{padding:env(safe-area-inset-top) 0 calc(84px + env(safe-area-inset-bottom));overscroll-behavior-y:none} /* room for the notch at top and the tab bar at bottom */
-body::before{content:"";position:fixed;inset:0 0 auto;height:260px;background:radial-gradient(120% 100% at 50% 0,rgba(225,6,0,.18),transparent 70%);pointer-events:none;z-index:-1} /* faint red glow at the top of the screen */
+body::before{content:"";position:fixed;inset:0 0 auto;height:260px;background:radial-gradient(120% 100% at 50% 0,var(--haze),transparent 70%);pointer-events:none;z-index:-1} /* faint glow in the theme colour at the top of the screen */
 main{max-width:640px;margin:0 auto;padding:8px 16px} /* centre the content, 16px gap at the sides */
 h1{font-size:30px;font-weight:800;margin:12px 0 6px;letter-spacing:-.8px} /* page titles: big and heavy */
 h1.brand{font-size:26px;letter-spacing:2px;font-style:italic} /* the OVERLOAD wordmark on the home screen */
@@ -48,7 +69,7 @@ h2{font-size:17px;font-weight:700;margin:0 0 10px} /* card titles */
 /* ===== BUTTONS ===== */
 .btn{appearance:none;border:1px solid var(--line);background:var(--card2);color:var(--text);border-radius:12px;padding:13px 16px;font-size:16px;font-weight:700;font-family:inherit;transition:transform .08s,opacity .15s} /* standard dark button */
 .btn:active{transform:scale(.97);opacity:.85} /* shrink slightly when pressed so taps feel physical */
-.btn.pri{background:linear-gradient(180deg,#ff2a1f,#c40500);border-color:#ff3b30;color:#fff;box-shadow:0 6px 22px rgba(225,6,0,.35),inset 0 1px 0 rgba(255,255,255,.18);letter-spacing:.3px} /* main action: glossy red with a red glow */
+.btn.pri{background:linear-gradient(180deg,var(--pri1),var(--pri2));border-color:var(--acc2);color:#fff;box-shadow:0 6px 22px var(--glow),inset 0 1px 0 rgba(255,255,255,.18);letter-spacing:.3px} /* main action: glossy theme colour with a matching glow */
 .btn.danger{background:transparent;color:var(--danger);border-color:rgba(255,105,97,.35)} /* delete/discard: outlined only, so it never looks like the main button */
 .btn.block{width:100%} /* full-width button */
 .btn.sm{padding:7px 11px;font-size:14px;border-radius:9px} /* small button */
@@ -74,7 +95,7 @@ label.f{display:block;font-size:12px;font-weight:600;letter-spacing:.6px;text-tr
 .hm-days span{line-height:var(--c)} /* line the labels up with the squares */
 .hm i{display:block;width:var(--c);height:var(--c);border-radius:3px;background:var(--h0);outline:1px solid rgba(255,255,255,.03);outline-offset:-1px} /* one day square */
 .hm i.sel{outline:2px solid var(--text)} /* white outline on the day you tapped */
-.l1{background:var(--h1)!important}.l2{background:var(--h2)!important}.l3{background:var(--h3)!important}.l4{background:var(--h4)!important;box-shadow:0 0 6px rgba(255,59,48,.6)} /* red shades by how many sets; the heaviest days glow */
+.l1{background:var(--h1)!important}.l2{background:var(--h2)!important}.l3{background:var(--h3)!important}.l4{background:var(--h4)!important;box-shadow:0 0 6px var(--glow)} /* theme-colour shades by how many sets; the heaviest days glow */
 .legend{display:flex;align-items:center;gap:3px;font-size:11px;color:var(--mut);justify-content:flex-end;margin-top:6px} /* the Less ... More key */
 .legend i{width:11px;height:11px;border-radius:2px;background:var(--h0);display:inline-block} /* the little squares in the key */
 /* ===== WORKOUT SCREEN ===== */
@@ -92,7 +113,7 @@ label.f{display:block;font-size:12px;font-weight:600;letter-spacing:.6px;text-tr
 .step button:active{background:var(--acc);color:#fff} /* flash red when pressed */
 .step input{flex:1;width:100%;border:0;border-radius:0;text-align:center;font-weight:800;font-size:22px;background:transparent;padding:0;box-shadow:none;font-variant-numeric:tabular-nums} /* the number in the middle */
 .counter{width:100%;height:128px;border-radius:18px;border:2px dashed #333;background:radial-gradient(circle at 50% 40%,#141415,#0a0a0b);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:inherit;user-select:none;-webkit-user-select:none;touch-action:manipulation;transition:border-color .1s} /* big tap-each-rep pad */
-.counter:active{background:radial-gradient(circle at 50% 40%,rgba(255,59,48,.28),rgba(225,6,0,.06));border-color:var(--acc2);border-style:solid} /* glows red on every tap */
+.counter:active{background:radial-gradient(circle at 50% 40%,var(--glow),var(--accbg));border-color:var(--acc2);border-style:solid} /* glows in the theme colour on every tap */
 .counter b{font-size:64px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums} /* the rep count */
 .counter span{font-size:11px;font-weight:600;letter-spacing:.8px;color:var(--mut);margin-top:6px} /* "TAP EACH REP" text */
 .sets{list-style:none;padding:0;margin:12px 0 0} /* the list of logged sets */
@@ -103,7 +124,7 @@ label.f{display:block;font-size:12px;font-weight:600;letter-spacing:.6px;text-tr
 .pr{color:var(--gold);font-weight:800;font-size:13px} /* gold PR / IN PROGRESS badge */
 .x{background:none;border:0;color:var(--mut);font-size:20px;padding:0 6px} /* the small ✕ buttons */
 /* ===== REST TIMER BAR ===== */
-#rest{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:616px;margin:0 auto;background:linear-gradient(90deg,#2a0503,#120202);border:1px solid var(--accline);border-radius:16px;padding:10px 12px;display:none;align-items:center;gap:10px;z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.7),0 0 24px rgba(225,6,0,.25)} /* floating dark-red bar above the tabs */
+#rest{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:616px;margin:0 auto;background:linear-gradient(90deg,var(--rest1),var(--rest2));border:1px solid var(--accline);border-radius:16px;padding:10px 12px;display:none;align-items:center;gap:10px;z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.7),0 0 24px var(--accbg)} /* floating dark theme-coloured bar above the tabs */
 #rest.on{display:flex} /* only shown while resting */
 #rest b{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;min-width:70px} /* countdown numbers */
 /* ===== WORKOUT LISTS ===== */
@@ -126,6 +147,31 @@ nav.tabs .dot{display:inline-block;width:6px;height:6px;border-radius:50%;backgr
 .chart svg{width:100%;height:auto;display:block} /* chart fills the card width */
 .key{display:flex;gap:14px;font-size:12px;color:var(--mut);margin-top:6px} /* chart key underneath */
 .key i{display:inline-block;width:12px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px} /* coloured line sample in the key */
+/* ===== MACROS TAB ===== */
+.daynav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 2px} /* ‹ date › row */
+.daynav b{font-size:16px} /* the date in the middle */
+.kcal{display:flex;align-items:baseline;gap:6px} /* big calorie number + "of 2,400 kcal" */
+.kcal b{font-size:40px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums} /* calories eaten today */
+.mrow{margin-top:12px} /* one macro (protein/carbs/fat) line */
+.mrow .row{font-size:14px;margin-bottom:5px} /* name on the left, grams on the right */
+.mbar{height:8px;border-radius:8px;background:var(--card2);overflow:hidden} /* empty progress track */
+.mbar i{display:block;height:100%;border-radius:8px;transition:width .3s} /* the filled part */
+.mP{background:var(--acc2);box-shadow:0 0 8px var(--glow)} /* protein bar: theme colour, glowing (it's the one most lifters care about) */
+.mC{background:#c7c7cc} /* carbs bar: light grey */
+.mF{background:var(--gold)} /* fat bar: gold */
+.mdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle} /* coloured dot before each macro name */
+.foodgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0} /* protein / carbs / fat / kcal boxes in a row */
+.foodgrid input{width:100%;text-align:center;padding:10px 4px} /* the number boxes */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px} /* recent foods to re-add */
+.chip{appearance:none;border:1px solid var(--line);background:var(--card2);color:var(--text);border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600} /* one recent-food pill */
+.chip:active{border-color:var(--acc2);background:var(--accbg)} /* highlight when tapped */
+.food{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)} /* one logged food */
+.food:first-child{border-top:0} /* no divider above the first */
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px} /* label + on/off toggle */
+.switch input{appearance:none;-webkit-appearance:none;width:50px;height:30px;border-radius:30px;background:var(--card2);border:1px solid var(--line);position:relative;padding:0;flex:none;transition:background .2s} /* the toggle track */
+.switch input::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s} /* the round knob */
+.switch input:checked{background:var(--acc)} /* track turns theme colour when on */
+.switch input:checked::after{transform:translateX(20px)} /* knob slides right when on */
 /* ===== SETTINGS ===== */
 .exrow{display:grid;grid-template-columns:1fr 54px 54px auto;gap:6px;align-items:center;padding:7px 0;border-top:1px solid var(--line)} /* one exercise row: name, min, max, delete */
 .exrow input{padding:8px 4px;text-align:center} /* min/max rep boxes */
@@ -157,13 +203,27 @@ const nice = s => parseYmd(s).toLocaleDateString(undefined, {weekday:'short', da
 // IMPORTANT: KEY above must NEVER change. It is the "drawer" on the phone where all your history lives.
 // If the data layout changes in future, bump SCHEMA and teach migrate() how to upgrade older data instead.
 const SCHEMA = 2;                                              // version number of the current data layout (old saves are version 1)
-const DEFAULT_SETTINGS = {unit:'kg', inc:2.5, rest:90, lastExport:0}; // settings used when a save is missing one (lastExport 0 = never backed up)
+const DEFAULT_SETTINGS = {unit:'kg', inc:2.5, rest:90, lastExport:0, theme:'red', // settings used when a save is missing one (lastExport 0 = never backed up; older saves get the red theme)
+  macros:true, goalP:0, goalC:0, goalF:0};                  // Macros tab shown by default; daily protein/carb/fat goals in grams (0 = no goal set)
+// The colour themes you can pick in Settings: id (matches data-theme in the CSS), name shown, and the swatch colour
+const THEMES = [
+  {id:'red',    name:'Red',    dot:'#ff3b30'},              // red & black (default)
+  {id:'green',  name:'Green',  dot:'#30d158'},              // green & black
+  {id:'blue',   name:'Blue',   dot:'#3d9bff'},              // blue & black
+  {id:'purple', name:'Purple', dot:'#b36bff'},              // purple & black
+];
+// PURPOSE: switch the whole app to the saved colour theme (unknown/missing values fall back to red)
+function applyTheme() {
+  const t = THEMES.some(x => x.id === S.settings.theme) ? S.settings.theme : 'red'; // use the saved theme if it's one we know, else red
+  document.documentElement.dataset.theme = t;               // tells the CSS which colour set to use
+}
 
 // PURPOSE: build a brand-new empty save for a first-time user
 // IN: nothing   OUT: a fresh data object with the default exercises and no workouts
 function fresh() {
   return { v:SCHEMA, settings:{...DEFAULT_SETTINGS},           // current version + a copy of the default settings
-    exercises: DEFAULT_EX.map(n => ({id:uid(), name:n, lo:8, hi:12})), workouts:[], activeId:null }; // for each default name: make an exercise with an 8-12 rep range
+    exercises: DEFAULT_EX.map(n => ({id:uid(), name:n, lo:8, hi:12})), workouts:[], activeId:null, // for each default name: make an exercise with an 8-12 rep range
+    food:[] };                                                 // no food logged yet
 }
 
 // PURPOSE: take saved data from ANY version (phone storage or a backup file) and bring it up to the current layout
@@ -184,6 +244,10 @@ function migrate(d) {
         .map(e => ({...e, id:e.id || uid(),                    //    each entry keeps its data and gets an id if missing
           sets: (Array.isArray(e.sets) ? e.sets : []).filter(Boolean) // each entry's sets exist, with empty slots dropped
             .map(s => ({...s, w:Number(s.w) || 0, r:Number(s.r) || 0})) })) })); // each set's weight and reps are real numbers
+  out.food = (Array.isArray(d.food) ? d.food : [])             // take the saved food log (older saves have none, so start empty)
+    .filter(x => x && x.id && x.date)                          // skip broken entries with no id or date
+    .map(x => ({...x, name:String(x.name || 'Food'),           // for each: keep everything, make sure it has a name...
+      p:Number(x.p) || 0, c:Number(x.c) || 0, f:Number(x.f) || 0 })); // ...and real numbers for protein, carbs, fat
   if (!out.workouts.some(w => w.id === out.activeId)) out.activeId = null; // if the "in progress" workout no longer exists, clear it
   out.v = Math.max(Number(d.v) || 1, SCHEMA);                  // stamp the version (never lower it, in case a newer app version saved this)
   recomputePRs(out);                                           // re-work out which sets were personal records, in date order
@@ -227,6 +291,7 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e
 let tab = S.activeId ? 'workout' : 'home';
 let selDay = null, openWk = null, progEx = null, restEnd = 0, audio = null, wakeLock = null;
 let pendingImport = null;                                      // a backup file that has been read but not yet merged/replaced (waits for your choice)
+let macroDay = null;                                           // which day the Macros tab is showing (null = today)
 const drafts = {};
 
 const U = () => S.settings.unit;
@@ -459,7 +524,9 @@ function viewWorkout() {
 }
 
 // Chart colours (written out here because chart drawings can't read the CSS colour names above)
-const CHART = {e:'#ff3b30', w:'#d1d1d6', grid:'#262628', txt:'#8e8e93'}; // e = est. 1RM line (red), w = top weight line (light grey), grid lines, label text
+const CHART = {
+  get e() { return getComputedStyle(document.documentElement).getPropertyValue('--acc2').trim() || '#ff3b30'; }, // est. 1RM line: the current theme's bright colour (red if it can't be read)
+  w:'#d1d1d6', grid:'#262628', txt:'#8e8e93' };              // top weight line (light grey), grid lines, label text
 function chartSVG(pts) {
   const W = 380, H = 200, L = 36, R = 8, T = 10, B = 24;
   const vals = pts.flatMap(p => [p.e, p.w]).filter(v => v > 0);
@@ -509,6 +576,71 @@ function viewProgress() {
   </div>`;
 }
 
+/* ---------- macros ---------- */
+const kcalOf = x => x.k != null && x.k !== '' ? Number(x.k) : x.p * 4 + x.c * 4 + x.f * 9; // calories: what you typed, or worked out (protein & carbs = 4 kcal/g, fat = 9 kcal/g)
+const shiftDay = (s, n) => { const d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); }; // move a "YYYY-MM-DD" date forward/back n days
+
+// PURPOSE: draw one macro progress line, e.g. "Protein 120 / 180 g" with a bar
+// IN: label, grams eaten, goal grams (0 = none), CSS class for the bar colour   OUT: HTML
+function macroRow(label, got, goal, cls) {
+  const pct = goal > 0 ? Math.min(100, got / goal * 100) : 0;   // how full the bar is (capped at 100%; empty if no goal)
+  const over = goal > 0 && got > goal;                          // true if you've gone past the goal
+  return `<div class="mrow"><div class="row sp"><span><i class="mdot ${cls}"></i>${label}</span>
+    <span><b>${fmt(got)}</b>${goal > 0 ? ` <span class="mut">/ ${fmt(goal)} g${over ? ' · over' : ''}</span>` : ' g'}</span></div>
+    ${goal > 0 ? `<div class="mbar"><i class="${cls}" style="width:${pct}%"></i></div>` : ''}</div>`; // only show a bar when there's a goal
+}
+
+// PURPOSE: draw the Macros tab: a day picker, totals vs goals, add-food form, recent foods, the day's list, and goal settings
+function viewMacros() {
+  const day = macroDay || today();                              // the day being shown (today unless you've moved back)
+  const st = S.settings, items = S.food.filter(x => x.date === day).sort((a, b) => a.t - b.t); // settings + that day's food, oldest first
+  const tot = items.reduce((a, x) => ({p:a.p + x.p, c:a.c + x.c, f:a.f + x.f, k:a.k + kcalOf(x)}), {p:0, c:0, f:0, k:0}); // add up the day
+  const goalK = st.goalP * 4 + st.goalC * 4 + st.goalF * 9;     // calorie goal worked out from the macro goals
+  const seen = new Set(), recent = [];                          // for the "recent foods" pills: names already used, and the list
+  for (const x of [...S.food].sort((a, b) => b.t - a.t)) {       // newest food first...
+    const key = x.name.toLowerCase();                            // ...compare names ignoring capitals
+    if (!seen.has(key)) { seen.add(key); recent.push(x); }       // ...keep the first (newest) of each name
+    if (recent.length >= 10) break;                              // 10 pills is plenty
+  }                                                              // end of loop over food
+  return `
+  <h1>Macros</h1>
+  <div class="daynav"><button class="btn sm" data-act="mDay" data-id="-1" aria-label="Previous day">‹</button>
+    <b>${day === today() ? 'Today' : nice(day)}</b>
+    <button class="btn sm" data-act="mDay" data-id="1" aria-label="Next day"${day >= today() ? ' disabled style="opacity:.3"' : ''}>›</button></div>
+  <div class="card">
+    <div class="kcal"><b>${Math.round(tot.k).toLocaleString()}</b><span class="mut">${goalK ? `of ${Math.round(goalK).toLocaleString()} kcal` : 'kcal'}</span></div>
+    ${goalK ? `<div class="mbar" style="margin-top:8px"><i class="mP" style="width:${Math.min(100, tot.k / goalK * 100)}%"></i></div>` : ''}
+    ${macroRow('Protein', tot.p, st.goalP, 'mP')}${macroRow('Carbs', tot.c, st.goalC, 'mC')}${macroRow('Fat', tot.f, st.goalF, 'mF')}
+    ${goalK ? '' : '<p class="mut" style="margin:12px 0 0">Set daily goals at the bottom to see progress bars.</p>'}
+  </div>
+  <div class="card"><h2>Add food</h2>
+    <input id="fName" placeholder="e.g. Chicken & rice" style="width:100%" autocomplete="off">
+    <div class="foodgrid">
+      <div><label class="f">Protein</label><input id="fP" type="number" inputmode="decimal" step="any" placeholder="g"></div>
+      <div><label class="f">Carbs</label><input id="fC" type="number" inputmode="decimal" step="any" placeholder="g"></div>
+      <div><label class="f">Fat</label><input id="fF" type="number" inputmode="decimal" step="any" placeholder="g"></div>
+      <div><label class="f">Kcal</label><input id="fK" type="number" inputmode="numeric" placeholder="auto"></div>
+    </div>
+    <button class="btn pri block" data-act="addFood">Add to ${day === today() ? 'today' : nice(day)}</button>
+    ${recent.length ? `<label class="f" style="margin-top:14px">Recent · tap to add again</label><div class="chips">${recent.map(x =>
+      `<button class="chip" data-act="reFood" data-id="${x.id}">${esc(x.name)} <span class="mut">${fmt(x.p)}P</span></button>`).join('')}</div>` : ''}
+  </div>
+  <div class="card"><h2>${items.length} item${items.length === 1 ? '' : 's'}</h2>
+    ${items.length ? items.map(x => `<div class="food"><div class="grow"><b>${esc(x.name)}</b>
+      <div class="mut">${fmt(x.p)}P · ${fmt(x.c)}C · ${fmt(x.f)}F · ${Math.round(kcalOf(x))} kcal</div></div>
+      <button class="x" data-act="delFood" data-id="${x.id}" aria-label="Remove">✕</button></div>`).join('')
+      : '<div class="empty" style="padding:12px">Nothing logged for this day yet.</div>'}
+  </div>
+  <div class="card"><h2>Daily goals</h2>
+    <div class="foodgrid" style="grid-template-columns:repeat(3,1fr);margin:0">
+      <div><label class="f">Protein g</label><input type="number" inputmode="numeric" data-set="goalP" value="${st.goalP || ''}" placeholder="—"></div>
+      <div><label class="f">Carbs g</label><input type="number" inputmode="numeric" data-set="goalC" value="${st.goalC || ''}" placeholder="—"></div>
+      <div><label class="f">Fat g</label><input type="number" inputmode="numeric" data-set="goalF" value="${st.goalF || ''}" placeholder="—"></div>
+    </div>
+    <p class="mut" style="margin:10px 0 0">Calorie goal is worked out for you${goalK ? `: <b>${Math.round(goalK).toLocaleString()} kcal</b>` : ''}. You can hide this tab in Settings.</p>
+  </div>`;
+}
+
 function viewSettings() {
   const st = S.settings;
   return `
@@ -520,6 +652,12 @@ function viewSettings() {
       <div><label class="f">Rest (sec)</label><input type="number" inputmode="numeric" data-set="rest" value="${st.rest}" style="width:100%"></div>
     </div>
     <p class="mut" style="margin:10px 0 0">The app uses <b>double progression</b>: when you hit the top of an exercise's rep range on every top set, it tells you to add the weight jump. Rest 0 turns the timer off.</p>
+  </div>
+  <div class="card"><label class="switch"><span><b>Track macros</b><br><span class="mut">Shows the Macros tab for logging food. Turning it off hides the tab; your food log is kept.</span></span>
+    <input type="checkbox" data-set="macros"${st.macros ? ' checked' : ''}></label></div>
+  <div class="card"><h2>Colour</h2>
+    <div class="themes">${THEMES.map(t => `<button class="swatch${t.id === (st.theme || 'red') ? ' on' : ''}" data-act="theme" data-id="${t.id}">
+      <i style="background:${t.dot}"></i>${t.name}</button>`).join('')}</div>
   </div>
   <div class="card"><div class="row sp"><h2 style="margin:0">Exercises</h2><button class="btn sm" data-act="newEx">+ New</button></div>
     <div class="exrow mut" style="border:0;font-size:12px"><span>Name</span><span>Min reps</span><span>Max reps</span><span></span></div>
@@ -551,12 +689,16 @@ const ICONS = {
   home:'<rect x="3" y="3" width="5" height="5" rx="1"/><rect x="10" y="3" width="5" height="5" rx="1"/><rect x="17" y="3" width="4" height="5" rx="1"/><rect x="3" y="10" width="5" height="5" rx="1"/><rect x="10" y="10" width="5" height="5" rx="1"/><rect x="3" y="17" width="5" height="4" rx="1"/>',
   workout:'<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>',
   progress:'<path d="M3 20h18M5 16l4-5 4 3 6-8"/>',
+  macros:'<circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.4 6.4M12 12H3"/>', // a pie chart split into slices (macros)
   settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'
 };
 function render() {
-  const v = {home:viewHome, workout:viewWorkout, progress:viewProgress, settings:viewSettings}[tab];
+  applyTheme();                                             // make sure the colours match the saved theme before drawing
+  if (tab === 'macros' && !S.settings.macros) tab = 'home';  // if macros were switched off while on that tab, go home instead
+  const v = {home:viewHome, workout:viewWorkout, macros:viewMacros, progress:viewProgress, settings:viewSettings}[tab]; // pick the screen to draw
   document.getElementById('app').innerHTML = v();
-  document.getElementById('tabs').innerHTML = ['home', 'workout', 'progress', 'settings'].map(t =>
+  const tabs = ['home', 'workout', ...(S.settings.macros ? ['macros'] : []), 'progress', 'settings']; // bottom-bar tabs; Macros only if switched on
+  document.getElementById('tabs').innerHTML = tabs.map(t =>
     `<button class="${t === tab ? 'on' : ''}" data-act="tab" data-id="${t}"><svg viewBox="0 0 24 24">${ICONS[t]}</svg>${t[0].toUpperCase() + t.slice(1)}${t === 'workout' && S.activeId ? '<span class="dot"></span>' : ''}</button>`).join('');
   const hw = document.getElementById('hmwrap'); if (hw && !selDay) hw.scrollLeft = hw.scrollWidth;
   tick();
@@ -596,6 +738,9 @@ function mergeInto(cur, inc) {
     if (hit) idMap[x.id] = hit.id;                                     // found: point backup workouts at our copy
     else { cur.exercises.push({...x}); idMap[x.id] = x.id; }           // not found: add it as a new exercise
   }                                                                    // end of loop over backup exercises
+  cur.food = cur.food || [];                                           // make sure this phone has a food list
+  const haveFood = new Set(cur.food.map(x => x.id));                   // ids of food entries already on this phone
+  for (const x of inc.food || []) if (!haveFood.has(x.id)) cur.food.push({...x}); // add any food entries from the backup we don't have yet
   const have = new Set(cur.workouts.map(w => w.id));                   // ids of workouts already on this phone
   let added = 0;                                                       // counter of new workouts
   for (const w of inc.workouts) {                                      // for each workout in the backup...
@@ -611,6 +756,28 @@ function backedUp() { S.settings.lastExport = Date.now(); save(); render(); }
 
 const ACT = {
   tab(id) { tab = id; render(); window.scrollTo(0, 0); },
+  theme(id) { S.settings.theme = id; save(); render(); },   // a colour swatch was tapped: remember it, save, redraw in the new colours
+  // PURPOSE: log a food from the "Add food" form to the day being shown
+  addFood() {
+    const val = id => document.getElementById(id).value.trim();          // read a box's text
+    const num = id => Math.max(0, parseFloat(val(id)) || 0);             // read a box as a number (blank/invalid = 0, no negatives)
+    const name = val('fName'), p = num('fP'), c = num('fC'), f = num('fF'); // the name and macros typed in
+    if (!name && !p && !c && !f && !val('fK')) { toast('Type a food and its macros first'); return; } // nothing entered: say so and stop
+    const x = {id:uid(), date:macroDay || today(), t:Date.now(), name:name || 'Food', p, c, f}; // the new food entry
+    if (val('fK') !== '') x.k = num('fK');                                // only store calories if you typed them (otherwise worked out from macros)
+    S.food.push(x); save(); render(); toast(`✅ Added ${x.name}`);       // add it, save, redraw (clears the form), confirm
+  },
+  // PURPOSE: re-add a recent food (same name, macros and calories) to the day being shown
+  reFood(id) {
+    const src = S.food.find(x => x.id === id); if (!src) return;         // find the food that was tapped; stop if it's gone
+    S.food.push({...src, id:uid(), date:macroDay || today(), t:Date.now()}); // copy it with a new id, on this day, logged now
+    save(); render(); toast(`✅ Added ${src.name}`);                     // save, redraw, confirm
+  },
+  delFood(id) { S.food = S.food.filter(x => x.id !== id); save(); render(); }, // remove one food entry, save, redraw
+  mDay(id) {                                                              // ‹ or › tapped on the Macros date
+    const d = shiftDay(macroDay || today(), Number(id));                  // move one day back (-1) or forward (+1)
+    macroDay = d >= today() ? null : d; render();                         // never go past today (null = today), then redraw
+  },
   start() {
     const di = document.getElementById('startDate');
     const date = di && di.value ? di.value : today();
@@ -756,7 +923,9 @@ document.addEventListener('change', ev => {
   const t = ev.target;
   if (t.id === 'progSel') { progEx = t.value; render(); }
   else if (t.dataset.set) {
-    const k = t.dataset.set; S.settings[k] = k === 'unit' ? t.value : Math.max(0, parseFloat(t.value) || 0);
+    const k = t.dataset.set;                                             // which setting this box controls
+    S.settings[k] = t.type === 'checkbox' ? t.checked                    // on/off switches store true/false
+      : k === 'unit' ? t.value : Math.max(0, parseFloat(t.value) || 0);  // units store "kg"/"lb"; everything else is a number (blank = 0)
     if (k === 'inc' && !S.settings.inc) S.settings.inc = 2.5;
     save(); render();
   } else if (t.dataset.exf) {
