@@ -106,6 +106,9 @@ label.f{display:block;font-size:12px;font-weight:600;letter-spacing:.6px;text-tr
 .topset b{color:var(--acc2)} /* the weight × reps itself in bright red */
 .tip{font-size:14px;background:rgba(255,255,255,.035);border:1px solid var(--line);border-left:3px solid var(--mut);border-radius:12px;padding:9px 11px;margin:8px 0} /* the "what to do next" coaching box */
 .tip.up{background:var(--accbg);border-color:var(--accline);border-left-color:var(--acc2)} /* red version when it's time to add weight */
+.tip.warn{background:rgba(255,197,61,.07);border-color:rgba(255,197,61,.3);border-left-color:var(--gold)} /* gold warning: workout left open / spans several days */
+.dateedit{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card2)} /* the change-date box */
+.dateedit input{width:100%} /* date + duration boxes fill their half */
 .inputs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0} /* weight and reps side by side */
 .step{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0a0a0b} /* the − [number] + box */
 .step:focus-within{border-color:var(--acc2)} /* red border while typing in it */
@@ -292,6 +295,7 @@ let tab = S.activeId ? 'workout' : 'home';
 let selDay = null, openWk = null, progEx = null, restEnd = 0, audio = null, wakeLock = null;
 let pendingImport = null;                                      // a backup file that has been read but not yet merged/replaced (waits for your choice)
 let macroDay = null;                                           // which day the Macros tab is showing (null = today)
+let dateEdit = null;                                           // id of the workout whose "📅 Date" editor is open (null = none)
 const drafts = {};
 
 const U = () => S.settings.unit;
@@ -421,18 +425,61 @@ function weekStreak(per) {
 function workoutSummary(w) {
   return w.entries.filter(e => e.sets.length).map(e => esc(exById(e.exId).name)).join(', ') || 'No sets';
 }
+/* ---------- fixing dates of forgotten / mis-dated workouts ---------- */
+const STALE_MS = 3 * 3600e3;                                   // 3 hours with nothing logged = the workout was probably left open by mistake
+const lastActivity = w => Math.max(w.start, ...w.entries.flatMap(e => e.sets.map(s => s.t || 0))); // time of the last logged set (or the start if none)
+const isStale = w => !w.end && Date.now() - lastActivity(w) > STALE_MS; // true if this open workout has been idle for 3+ hours
+// PURPOSE: list the calendar days a workout's sets were actually logged on (from each set's timestamp)
+// IN: a workout   OUT: sorted list of "YYYY-MM-DD" days, e.g. ["2026-12-07","2026-12-09"]
+function setDays(w) {
+  const days = new Set();                                      // collects each different day once
+  for (const e of w.entries) for (const s of e.sets) days.add(s.t ? ymd(new Date(s.t)) : w.date); // a set's own day (old sets without a time count as the workout's date)
+  return [...days].sort();                                     // oldest day first
+}
+// PURPOSE: move a workout to another date, keeping its times of day
+// IN: a workout and the new "YYYY-MM-DD"   SIDE EFFECTS: changes its date, and shifts its start/end/set times by the same number of days
+function moveWorkout(w, newDate) {
+  const shift = Math.round((parseYmd(newDate) - parseYmd(w.date)) / 864e5) * 864e5; // whole days between old and new date, in milliseconds
+  w.date = newDate;                                            // the new date
+  w.start += shift; if (w.end) w.end += shift;                 // move the start and finish times by the same amount
+  for (const e of w.entries) for (const s of e.sets) if (s.t) s.t += shift; // move every set's time too, so "Split by day" doesn't get confused later
+}
+
 function workoutDetail(w) {
+  const done = w.id !== S.activeId;                            // true for finished workouts (only these can be re-dated or split)
+  const days = done ? setDays(w) : [];                         // the days its sets were logged on
+  const dur = w.end ? Math.max(1, Math.round((w.end - w.start) / 60000)) : ''; // current duration in minutes, for the editor box
   return `<div class="detail">${w.entries.filter(e => e.sets.length).map(e =>
     `<div><b>${esc(exById(e.exId).name)}</b> <span class="mut">${e.sets.map(s => `${fmt(s.w)}×${s.r}${s.pr ? '🏆' : ''}`).join(' · ')}</span></div>`).join('')}
-    <div class="row" style="margin-top:8px;flex-wrap:wrap">${w.id === S.activeId ? '' : `
+    ${days.length > 1 ? `<div class="tip warn">⚠️ These sets were logged on <b>${days.length} different days</b> (${days.map(nice).join(', ')}) — probably a workout left open.
+      <button class="btn sm block" style="margin-top:8px" data-act="splitWk" data-id="${w.id}">✂️ Split into one workout per day</button></div>` : ''}
+    ${dateEdit === w.id ? `<div class="dateedit">
+      <div><label class="f">Date</label><input type="date" id="wd-${w.id}" value="${w.date}" max="${today()}"></div>
+      <div><label class="f">Duration (min)</label><input type="number" inputmode="numeric" id="wm-${w.id}" value="${dur}" placeholder="min"></div>
+      <div class="row" style="grid-column:1/-1"><button class="btn sm pri grow" data-act="saveDate" data-id="${w.id}">Save</button>
+        <button class="btn sm ghost" data-act="dateEdit" data-id="${w.id}">Cancel</button></div></div>` : ''}
+    <div class="row" style="margin-top:8px;flex-wrap:wrap">${done ? `
       <button class="btn sm" data-act="repeatWk" data-id="${w.id}">↻ Repeat</button>
-      <button class="btn sm" data-act="editWk" data-id="${w.id}">✎ Edit</button>`}
-      <button class="btn sm danger" data-act="delWk" data-id="${w.id}">Delete workout</button></div></div>`; // Repeat/Edit buttons only on finished workouts; Delete on all
+      <button class="btn sm" data-act="editWk" data-id="${w.id}">✎ Edit</button>
+      <button class="btn sm" data-act="dateEdit" data-id="${w.id}">📅 Date</button>` : ''}
+      <button class="btn sm danger" data-act="delWk" data-id="${w.id}">Delete workout</button></div></div>`; // Repeat/Edit/Date only on finished workouts; Delete on all
+}
+// PURPOSE: warning shown on Home and Workout when the open workout looks forgotten
+// IN: the open workout, and whether to show a "Keep going" button (not needed when you're already on the Workout tab)
+// OUT: HTML (empty if it's not stale)
+function staleBanner(w, showKeep = true) {
+  if (!w || !isStale(w)) return '';                            // nothing to warn about
+  const hrs = Math.round((Date.now() - lastActivity(w)) / 3600e3); // hours since the last set
+  return `<div class="tip warn">⚠️ Your workout from <b>${nice(w.date)}</b> is still open — nothing logged for ${hrs >= 48 ? Math.round(hrs / 24) + ' days' : hrs + ' hours'}.
+    <div class="row" style="margin-top:8px"><button class="btn sm pri grow" data-act="finish">Finish it</button>
+    ${showKeep ? '<button class="btn sm grow" data-act="tab" data-id="workout">Keep going</button>' : ''}</div>
+    <div class="mut" style="margin-top:6px;font-size:12px">Finishing uses the time of your last set, so the duration stays right.</div></div>`;
 }
 function wkRow(w) {
   const dur = w.end ? Math.round((w.end - w.start) / 60000) + ' min · ' : '';
   return `<div class="wk" data-act="openWk" data-id="${w.id}">
-    <div class="row sp"><span class="t">${nice(w.date)}${w.id === S.activeId ? ' <span class="pr">· IN PROGRESS</span>' : ''}</span>
+    <div class="row sp"><span class="t">${nice(w.date)}${w.id === S.activeId ? ' <span class="pr">· IN PROGRESS</span>'
+      : setDays(w).length > 1 ? ' <span class="pr">· ⚠️ spans ' + setDays(w).length + ' days</span>' : ''}</span>
     <span class="mut">${setCount(w)} sets</span></div>
     <div class="mut">${dur}${Math.round(volume(w)).toLocaleString()} ${U()} volume · ${workoutSummary(w)}</div>
     ${openWk === w.id ? workoutDetail(w) : ''}</div>`;
@@ -463,6 +510,7 @@ function viewHome() {
     ${selDay ? `<div style="margin-top:10px"><div class="row sp"><b>${nice(selDay)}</b><button class="btn sm ghost" data-act="day" data-id="${selDay}">✕</button></div>
       ${dayWks.length ? dayWks.map(w => workoutDetail(w)).join('') : '<div class="mut">Rest day 😴</div>'}</div>` : ''}
   </div>
+  ${staleBanner(active())}
   <div class="card">
     ${S.activeId
       ? `<button class="btn pri block" data-act="tab" data-id="workout">Continue workout →</button>`
@@ -513,6 +561,7 @@ function viewWorkout() {
     .map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
   return `
   <div class="row sp"><h1>${w.date === today() ? 'Today' : nice(w.date)}</h1><span class="mut">${w.end ? 'Editing' : '⏱ <span id="elapsed"></span>'} · ${setCount(w)} sets</span></div>
+  ${staleBanner(w, false)}
   ${setCount(w) ? '<div class="mut">Tip: tap a logged set to fix its weight or reps.</div>' : ''}
   ${w.entries.map(entryCard).join('')}
   <div class="card"><label class="f">Add exercise</label>
@@ -842,11 +891,15 @@ const ACT = {
     const w = active(); if (!w) return;
     if (!setCount(w)) { if (confirm('No sets logged. Discard this workout?')) ACT.discard(null, null, true); return; }
     const wasEdit = !!w.end;                                           // true if this was an old workout reopened with ✎ Edit
-    if (!wasEdit) w.end = Date.now();                                  // only stamp the finish time the first time (keeps the real duration)
+    if (!wasEdit) w.end = isStale(w) ? lastActivity(w) : Date.now();  // stamp the finish time (if it was left open, use the last set's time, not now)
     S.activeId = null; restEnd = 0; save(); keepAwake(false);          // close the workout, stop the rest timer, save, let the screen sleep
     for (const k in drafts) delete drafts[k];
-    tab = 'home'; selDay = null; render(); window.scrollTo(0, 0);
-    toast(wasEdit ? '✅ Changes saved' : `💪 Done! ${setCount(w)} sets · ${Math.round(volume(w)).toLocaleString()} ${U()}`); // different message for edits vs new workouts
+    tab = 'home'; selDay = null;                                       // go back to the home screen
+    const spans = setDays(w).length;                                   // how many different days its sets were logged on
+    if (spans > 1) openWk = w.id;                                      // if more than one, open it in Recent workouts so the "Split" button is right there
+    render(); window.scrollTo(0, 0);
+    toast(spans > 1 ? `⚠️ Sets span ${spans} days — tap Split below` // warn if it needs splitting...
+      : wasEdit ? '✅ Changes saved' : `💪 Done! ${setCount(w)} sets · ${Math.round(volume(w)).toLocaleString()} ${U()}`); // ...otherwise the usual message
   },
   discard(_, __, sure) {
     const w = active();                                                // the open workout
@@ -861,7 +914,47 @@ const ACT = {
   restAdd() { if (restEnd) restEnd += 15000; tick(); },
   restSkip() { restEnd = 0; tick(); },
   day(id) { selDay = selDay === id ? null : id; const sl = document.getElementById('hmwrap').scrollLeft; render(); document.getElementById('hmwrap').scrollLeft = sl; },
-  openWk(id, b, ev) { if (ev.target.closest('button')) return; openWk = openWk === id ? null : id; render(); },
+  openWk(id, b, ev) { if (ev.target.closest('button,input,.dateedit')) return; openWk = openWk === id ? null : id; render(); }, // tap a workout to open/close it (ignore taps on its buttons and boxes)
+  dateEdit(id) { dateEdit = dateEdit === id ? null : id; render(); }, // open/close the "📅 Date" editor for a workout
+  // PURPOSE: save a new date and/or duration for a finished workout
+  saveDate(id) {
+    const w = S.workouts.find(x => x.id === id); if (!w) return;      // find the workout; stop if it's gone
+    const d = document.getElementById('wd-' + id).value;              // the date picked (YYYY-MM-DD)
+    const mins = parseInt(document.getElementById('wm-' + id).value, 10); // the duration typed, in minutes
+    if (!d) { toast('Pick a date'); return; }                         // date box empty: ask for one
+    if (d > today()) { toast("Can't move a workout into the future"); return; } // no future dates
+    if (d !== w.date) moveWorkout(w, d);                              // move it if the date changed
+    if (mins > 0) w.end = w.start + mins * 60000;                     // set the finish time from the duration (blank/0 = leave as is)
+    if (selDay) selDay = w.date;                                      // if you opened it from the heatmap, follow it to its new day
+    dateEdit = null; recomputePRs(S); save(); render();               // close the editor; PRs may change with the new order; save; redraw
+    toast(`📅 Moved to ${nice(w.date)}`);                            // confirm
+  },
+  // PURPOSE: break a workout whose sets were logged on several days into one workout per day
+  splitWk(id) {
+    const w = S.workouts.find(x => x.id === id); if (!w || w.id === S.activeId) return; // only finished workouts
+    const groups = new Map();                                          // day -> (exercise id -> that day's sets)
+    for (const e of w.entries) for (const s of e.sets) {               // for every set in the workout...
+      const day = s.t ? ymd(new Date(s.t)) : w.date;                   // ...find the day it was logged
+      if (!groups.has(day)) groups.set(day, new Map());                // first set seen for that day: start a group
+      const g = groups.get(day);                                       // that day's group
+      if (!g.has(e.exId)) g.set(e.exId, []);                           // first set of this exercise that day: start its list
+      g.get(e.exId).push(s);                                           // put the set in
+    }                                                                  // end of loop over sets
+    const days = [...groups.keys()].sort();                            // the days, oldest first
+    if (days.length < 2) { toast('Nothing to split'); return; }        // all on one day already
+    if (!confirm(`Split into ${days.length} workouts: ${days.map(nice).join(', ')}?`)) return; // check first
+    days.forEach((day, i) => {                                         // for each day...
+      const entries = [...groups.get(day)].map(([exId, sets]) => ({id:uid(), exId, sets})); // ...its exercises with their sets
+      const times = entries.flatMap(e => e.sets.map(s => s.t)).filter(Boolean); // the logged times of that day's sets
+      const first = times.length ? Math.min(...times) : parseYmd(day).getTime(); // time of the first set
+      const last = times.length ? Math.max(...times) : first;          // time of the last set
+      const start = day === w.date ? Math.min(w.start, first) : first; // keep the real start time on the original day
+      if (i === 0) Object.assign(w, {date:day, entries, start, end:last}); // the earliest day keeps the original workout
+      else S.workouts.push({id:uid(), date:day, start, end:last, entries}); // later days become new workouts
+    });                                                                // end of loop over days
+    openWk = null; recomputePRs(S); save(); render();                  // close the details, recheck PRs, save, redraw
+    toast(`✂️ Split into ${days.length} workouts`);                   // confirm
+  },
   delWk(id) {
     if (!confirm('Delete this workout permanently?')) return;
     S.workouts = S.workouts.filter(w => w.id !== id);                  // remove the workout from the list
